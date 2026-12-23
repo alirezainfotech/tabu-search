@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who sits next to whom? · Exam seating with Tabu Search</title>
+<meta name="claude:search" content="A 49-slide English lecture deck with Persian speaker notes on Tabu Search applied to exam-hall seating, so that students of the same major do not sit side by side. Slides carry live simulations: desks swap as the search runs, a ball escapes a valley in a cost landscape, a tabu list counts down, an animated flowchart walks through the algorithm, and charts show real experiment results, ending with Python code walkthroughs and an interactive lab. Also known as a presentation, slideshow or lecture slides.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&family=STIX+Two+Text:ital,wght@0,500;1,500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+ --bg:#F5F8FF;--bg2:#EAF0FC;--card:#FFFFFF;--line:#D8E1F3;--ink:#0D1A3A;--soft:#3A4A6F;--muted:#6E80A3;
+ --blue:#2457E6;--blue2:#6C96FF;--cyan:#0B9DAE;--coral:#E5484D;--amber:#E2940A;--violet:#6D53E0;--green:#109A55;
+ --cs:#4C7DFF;--ee:#F4B42A;--me:#25B86C;--ce:#FF6F91;--ch:#9A7BFF;
+ --head:Vazirmatn,Tahoma,sans-serif;--text:Vazirmatn,Tahoma,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--math:"STIX Two Text","Times New Roman",serif;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0A1330;overflow:hidden;font-family:var(--text)}
+#view{position:fixed;inset:0 0 58px 0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#deck{width:1920px;height:1080px;position:relative;flex:none;transform-origin:center center}
+#hud{position:fixed;inset:auto 0 0 0;height:58px;display:flex;align-items:center;justify-content:center;gap:10px;color:#C8D4F2;font:500 15px var(--text)}
+#hud button{font:500 15px var(--text);color:#DCE5FF;background:#16224A;border:1px solid #2A3A6C;border-radius:9px;min-height:40px;padding:0 14px;cursor:pointer}
+#hud button:focus-visible{outline:3px solid #6C96FF;outline-offset:2px}
+#hud a{color:#DCE5FF;font:500 15px var(--text);text-decoration:none;background:#16224A;border:1px solid #2A3A6C;border-radius:9px;min-height:40px;padding:0 14px;display:inline-flex;align-items:center}
+#hud b{min-width:90px;text-align:center;font-weight:700;color:#fff}
+#notes{position:fixed;inset:auto 16px 66px 16px;max-height:34vh;overflow:auto;direction:rtl;text-align:right;background:#101B3F;color:#E6ECFF;border:1px solid #2A3A6C;border-radius:14px;padding:16px 22px;font:500 18px/1.8 var(--text);display:none;z-index:5}
+#notes.on{display:block}
+#notes b{color:#9DBBFF;font-weight:700;unicode-bidi:isolate;direction:ltr;white-space:nowrap}
+#notes .nh{display:block;direction:ltr;text-align:left;font-size:14px;color:#8EA2D6;margin-bottom:6px}
+
+/* ---------- slide ---------- */
+.s{position:absolute;inset:0;display:none;flex-direction:column;gap:34px;padding:92px 120px 140px;background:var(--bg);color:var(--ink);direction:ltr;text-align:left;overflow:hidden}
+.s.on{display:flex}
+.s::before{content:"";position:absolute;inset:auto -60px -60px auto;width:520px;height:420px;background-image:radial-gradient(#CFDAF2 3px,transparent 3.5px);background-size:40px 40px;opacity:.55;pointer-events:none;-webkit-mask-image:radial-gradient(circle at 100% 100%,#000 20%,transparent 70%);mask-image:radial-gradient(circle at 100% 100%,#000 20%,transparent 70%)}
+.s>*{position:relative}
+aside.notes{display:none}
+.ft{position:absolute;left:120px;right:120px;bottom:50px;display:flex;justify-content:space-between;align-items:center;font-size:23px;color:var(--muted)}
+.ft .pg{font-weight:700;color:var(--soft)}
+.pbar{position:absolute;left:0;bottom:0;height:8px;background:linear-gradient(90deg,var(--blue),var(--blue2))}
+
+.hd{display:flex;flex-direction:column;gap:12px}
+.eb{display:flex;align-items:center;gap:16px;margin:0;font:700 27px var(--text);color:var(--blue)}
+.eb::before{content:"";width:66px;height:14px;border-radius:4px;flex:none;background:linear-gradient(90deg,var(--cs) 0 22%,transparent 22% 26%,var(--ee) 26% 48%,transparent 48% 52%,var(--me) 52% 74%,transparent 74% 78%,var(--ce) 78% 100%)}
+h1,h2,h3{margin:0;font-family:var(--head);font-weight:800;color:var(--ink)}
+h2{font-size:66px;line-height:1.22}
+h3{font-size:38px;line-height:1.3}
+p{margin:0}
+.lead{font-size:36px;line-height:1.65;color:var(--soft)}
+.txt{font-size:30px;line-height:1.65;color:var(--soft)}
+.sm{font-size:24px;line-height:1.55;color:var(--muted)}
+b,.acc{color:var(--blue);font-weight:700}
+.bad{color:var(--coral)}.good{color:var(--green)}
+.row{display:flex;gap:44px}
+.col{display:flex;flex-direction:column;gap:26px}
+.grow{flex:1}
+.mid{align-items:center}
+.cen{justify-content:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:30px 34px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px -18px rgba(20,50,140,.35)}
+.card .d{font-size:27px;line-height:1.6;color:var(--soft)}
+.chip{display:inline-flex;align-items:center;gap:8px;font:700 23px var(--text);color:#fff;background:var(--blue);border-radius:999px;padding:6px 20px;align-self:flex-start}
+.chip.coral{background:var(--coral)}.chip.amber{background:var(--amber)}.chip.green{background:var(--green)}.chip.violet{background:var(--violet)}.chip.cyan{background:var(--cyan)}
+.chip.ghost{background:transparent;color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
+.big{font-family:var(--head);font-weight:900;font-size:120px;line-height:1.05;color:var(--blue)}
+.fx{direction:ltr;text-align:center;white-space:nowrap;font:500 46px/1.6 var(--math);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 40px;box-shadow:0 10px 30px -18px rgba(20,50,140,.35)}
+.fx i{font-style:italic}
+.fx sub,.fx sup{font-size:.62em}
+.fx .k{color:var(--blue)}.fx .r{color:var(--coral)}.fx .g{color:var(--green)}.fx .v{color:var(--violet)}.fx .a{color:var(--amber)}
+.fx .op{padding:0 .25em}
+.legend{display:flex;flex-wrap:wrap;gap:12px 30px;font-size:25px;color:var(--soft)}
+.legend span{display:inline-flex;align-items:center;gap:10px}
+.legend i{width:22px;height:22px;border-radius:6px;display:inline-block}
+.code{direction:ltr;text-align:left;font:400 25px/1.55 var(--mono);color:#E8EEFF;background:#0E1A3D;border-radius:22px;padding:26px 32px;white-space:pre;overflow:hidden;box-shadow:0 18px 40px -20px rgba(10,30,90,.6)}
+.code .ln{display:block;border-radius:6px;padding:0 8px;margin:0 -8px;transition:background .3s}
+.code .ln.hl{background:rgba(108,150,255,.22)}
+.code .kw{color:#FF8FB1}.code .st{color:#9BE7A8}.code .cm{color:#7C8DB5;font-style:italic}.code .nu{color:#FFC86B}.code .fn{color:#7FD3FF}
+.code .fname{display:block;color:#7C8DB5;font-size:20px;margin-bottom:8px}
+.stat{font:700 30px var(--text);color:var(--soft);text-align:center}
+.stat em{font-style:normal;color:var(--coral)}
+.stat.ok em{color:var(--green)}
+
+/* motion */
+@keyframes rise{from{opacity:0;transform:translateY(30px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.86)}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes growY{from{transform:scaleY(0)}}
+@keyframes draw{from{stroke-dashoffset:1}}
+.rise{animation:rise .7s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*140ms)}
+.fade{animation:fade .9s ease-out both;animation-delay:calc(var(--i,0)*140ms)}
+.pop{animation:pop .6s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--i,0)*140ms)}
+
+/* cover + section slides */
+.cover{flex-direction:row;align-items:center;gap:70px;padding-bottom:110px}
+.cover h1{font-size:118px;line-height:1.12;font-weight:900}
+.cover h1 span{color:var(--blue)}
+.cv-t{flex:1;display:flex;flex-direction:column;gap:30px}
+.cv-v{display:flex;flex-direction:column;gap:18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:28px;padding:30px 34px 26px;box-shadow:0 24px 60px -30px rgba(20,50,140,.5)}
+.board{width:100%;text-align:center;font:700 20px var(--text);color:var(--muted);border-bottom:4px solid var(--line);padding-bottom:8px;letter-spacing:0}
+.sec{background:linear-gradient(135deg,#132C8C 0%,#2457E6 60%,#3F7BFF 100%);color:#fff;justify-content:center}
+.sec::before{display:none}
+.sec .num{font:900 260px/1 var(--head);color:rgba(255,255,255,.16);position:absolute;right:140px;top:90px}
+.sec h2{color:#fff;font-size:110px;line-height:1.15}
+.sec .lead{color:#DCE6FF;max-width:1100px}
+.sec .chip{background:#fff;color:var(--blue)}
+.sec .ft,.sec .ft .pg{color:rgba(230,238,255,.85)}
+.sec .pbar{background:#fff}
+.desks{position:absolute;right:150px;bottom:150px;display:grid;grid-template-columns:repeat(8,64px);gap:14px 12px}
+.desks i{height:46px;border-radius:10px;background:rgba(255,255,255,.14);animation:dk 3.6s ease-in-out infinite;animation-delay:calc(var(--d)*90ms)}
+@keyframes dk{0%,100%{background:rgba(255,255,255,.14)}40%{background:var(--c)}60%{background:var(--c)}}
+
+.cover1{gap:60px;padding-top:70px;padding-bottom:100px}
+.cover1 h1{font-size:96px;line-height:1.08}
+.cover1 .cv-t{gap:24px}
+.brand{display:flex;align-items:center;gap:22px}
+.brand img{width:112px;height:112px;object-fit:contain}
+.brand .uni{font:800 34px var(--head);color:var(--ink)}
+.team{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 30px;box-shadow:0 10px 30px -18px rgba(20,50,140,.35);align-self:flex-start}
+.team .tl2{font:700 20px var(--text);color:var(--blue);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.team ol{margin:0;padding:0;list-style:none;counter-reset:m;display:grid;grid-template-columns:auto auto;gap:10px 48px}
+.team li{counter-increment:m;font:600 28px var(--text);color:var(--ink);display:flex;align-items:center;gap:14px}
+.team li::before{content:counter(m);width:38px;height:38px;border-radius:10px;background:var(--blue);color:#fff;font:800 20px/38px var(--text);text-align:center;flex:none}
+.inst{font:600 28px var(--text);color:var(--ink)}
+.inst span{font-weight:700;font-size:20px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-right:14px}
+/* hall widget */
+.hv{position:relative;flex:none}
+.hv .seat{position:absolute;border-radius:12px;display:grid;place-items:center;font:700 21px var(--mono);color:#0D1A3A;box-shadow:inset 0 -6px 0 rgba(0,0,0,.13);transition:background-color .25s}
+.hv .seat.e{background:transparent!important;box-shadow:inset 0 0 0 3px #D3DCEF;color:transparent}
+.hv .seat.x{outline:4px solid var(--coral);outline-offset:2px}
+.hv .seat.f::after{content:"!";position:absolute;top:-10px;right:-8px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font:800 17px/26px var(--text);text-align:center}
+.hv .seat.hit{animation:hit .45s ease-out}
+@keyframes hit{0%{transform:scale(1.18)}100%{transform:none}}
+.hv svg{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.hv svg line{stroke:var(--coral);stroke-linecap:round;opacity:.85}
+.hv .fly{position:absolute;border-radius:12px;display:grid;place-items:center;font:700 21px var(--mono);color:#0D1A3A;z-index:3;transition:transform .22s ease-in-out;box-shadow:0 8px 18px rgba(0,0,0,.25)}
+.hv.small .seat,.hv.small .fly{font-size:15px;border-radius:8px}
+.hv.small .seat.x{outline-width:3px}
+
+/* misc widgets */
+.tl{display:flex;gap:26px;align-items:stretch}
+.tl>div{flex:1;display:flex;flex-direction:column;gap:12px}
+.tl .y{font:900 62px/1 var(--head);color:var(--blue)}
+.tl .bar{height:7px;border-radius:4px;background:var(--blue)}
+.q{display:flex;flex-direction:row;gap:18px;align-items:center;justify-content:flex-start;min-height:150px}
+.q .it{background:var(--card);border:2px solid var(--blue);border-radius:18px;padding:18px 22px;display:flex;flex-direction:column;gap:8px;align-items:center;transition:opacity .5s,transform .5s;font:700 27px var(--text);min-width:210px}
+.q .it small{font:600 21px var(--text);color:var(--muted)}
+.q .it.new{animation:pop .45s both}
+.q .it.out{opacity:0;transform:translateY(30px) scale(.9)}
+.q .it.last{border-color:var(--coral)}
+.qcap{display:flex;justify-content:space-between;font-size:24px;color:var(--muted)}
+.nbr{display:grid;grid-template-columns:repeat(3,150px);gap:14px}
+.nbr div{height:118px;border-radius:18px;display:grid;place-items:center;font:900 54px var(--head);background:var(--card);border:1px solid var(--line)}
+.nbr .w3{background:#DDE7FF;color:var(--blue)}.nbr .w2{background:#E9F0FF;color:#4D6FD9}.nbr .w1{background:#F4F7FF;color:#8CA0D0}
+.nbr .me{background:var(--blue);color:#fff;font:800 28px var(--text);animation:ring 1.8s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(36,87,230,.55)}100%{box-shadow:0 0 0 36px rgba(36,87,230,0)}}
+.bars{display:flex;flex-direction:column;gap:22px}
+.bars .b{display:grid;grid-template-columns:330px 1fr 150px;gap:22px;align-items:center;font-size:29px}
+.bars .b i{display:block;height:52px;border-radius:12px;background:#B7C6E8;transform-origin:left;animation:grow 1.1s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*170ms + 300ms)}
+.bars .b strong{font:900 40px var(--head);color:var(--ink)}
+.flow text{font-family:var(--text)}
+.flow .nd rect,.flow .nd path{fill:#fff;stroke:#B9C8EA;stroke-width:3;transition:fill .3s,stroke .3s}
+.flow .nd.on rect,.flow .nd.on path{fill:#DCE6FF;stroke:var(--blue)}
+.flow .nd.pill rect{fill:#EAF0FF}
+.flow .nd.side rect{fill:#FFF6E3;stroke:#F2C76A}
+.flow .ed{fill:none;stroke:#8597C2;stroke-width:3;stroke-linejoin:round}
+.flow .lb{font-size:21px;fill:var(--muted);font-weight:700}
+.tok{fill:var(--coral);transition:transform .55s cubic-bezier(.4,.1,.3,1)}
+.mini{display:flex;gap:16px;justify-content:center}
+.mini .m{width:120px;height:86px;border-radius:14px;display:grid;place-items:center;font:700 26px var(--mono);box-shadow:inset 0 -7px 0 rgba(0,0,0,.13);transition:background-color .4s}
+.mini .m.x{outline:5px solid var(--coral);outline-offset:3px}
+.mtab{font-size:26px;border-collapse:separate;border-spacing:0 8px;width:100%}
+.mtab td{background:var(--card);padding:10px 18px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap}
+.mtab td:first-child{border-radius:12px 0 0 12px;border-left:1px solid var(--line)}
+.mtab td:last-child{border-radius:0 12px 12px 0;border-right:1px solid var(--line);text-align:right;font-family:var(--mono)}
+.mtab tr.pick td{background:#DCF5E7;border-color:#9ADBB8}
+.dots{display:flex;gap:10px;justify-content:center}
+.dots i{width:16px;height:16px;border-radius:50%;background:#C7D3EE;transition:background .3s}
+.dots i.on{background:var(--blue)}
+.dg{display:grid;grid-template-columns:repeat(10,58px);gap:8px}
+.dg i{height:44px;border-radius:8px;opacity:.28;transition:opacity .35s,outline-color .35s;outline:4px solid transparent;outline-offset:1px}
+.dg i.z{opacity:1}
+.dg i.sw{outline-color:var(--ink)}
+.tm{display:grid;gap:6px;direction:ltr}
+.tm div{display:contents}
+.tm span{height:50px;border-radius:8px;background:#EEF2FB;display:grid;place-items:center;font:700 22px var(--mono);color:#fff;transition:background .35s}
+.tm b{font:700 22px var(--text);color:var(--soft);display:grid;place-items:center start;padding-right:8px}
+.tm .hd2{background:none;color:var(--muted);font-size:18px}
+.term{direction:ltr;text-align:left;font:400 25px/1.6 var(--mono);background:#0B1431;color:#D7E2FF;border-radius:22px;padding:28px 32px;min-height:520px;box-shadow:0 18px 40px -20px rgba(10,30,90,.6);white-space:pre}
+.term .p{color:#7FD3FF}.term .ok{color:#7BE39B}.term .dim{color:#7C8DB5}
+.term .cur{display:inline-block;width:12px;height:26px;background:#D7E2FF;vertical-align:-4px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.lab{display:flex;gap:40px;align-items:flex-start}
+.lab .ctl{display:flex;flex-wrap:wrap;gap:12px}
+.lab button,.lab select{font:600 22px var(--text);min-height:52px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.lab button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.lab button:focus-visible,.lab select:focus-visible,.lab input:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
+.lab label{display:flex;align-items:center;gap:14px;font:600 22px var(--text);color:var(--soft)}
+.lab input[type=range]{width:220px;accent-color:var(--blue)}
+.lab .kv{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.lab .kv div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:center}
+.lab .kv small{display:block;font:600 18px var(--text);color:var(--muted)}
+.lab .kv strong{font:800 30px var(--head)}
+.strip{display:flex;gap:2px;align-items:center;height:70px}
+.strip i{flex:1;border-radius:2px}
+.strip i.u{background:var(--green);height:100%}.strip i.dn{background:var(--coral);height:100%}.strip i.fl{background:#C3CEE6;height:40%}
+.chk{display:grid;grid-template-columns:repeat(10,34px);gap:5px}
+.chk i{height:26px;border-radius:5px;background:#E3E9F6}
+.chk i.on{background:var(--cs);animation:pop .4s both;animation-delay:calc(var(--d)*45ms + 400ms)}
+.tree{direction:ltr;text-align:left;font:400 27px/1.75 var(--mono);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 34px;white-space:pre}
+.tree .c{color:var(--muted)}
+.tree b{color:var(--blue)}
+.take{display:grid;grid-template-columns:repeat(3,1fr);gap:30px}
+.take .card .n{font:900 90px/1 var(--head);color:var(--blue)}
+.refs{display:flex;flex-direction:column;gap:20px;direction:ltr;text-align:left;font-size:26px;line-height:1.5;color:var(--soft)}
+.refs p{padding-left:40px;text-indent:-40px}
+
+/* charts */
+.chart text{font-family:var(--text);font-size:23px;fill:#6E80A3}
+.chart .gl{stroke:#E1E8F5;stroke-width:2}
+.chart .ln{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.chart .cur{stroke:#A7B5D6;stroke-width:2}
+.chart .bst{stroke:var(--blue);stroke-width:5}
+.chart .drawn{stroke-dasharray:1;animation:draw 2.6s ease-out both .3s}
+.chart .lbl{font-weight:700;fill:var(--soft);font-size:24px}
+.chart .ax{font-weight:700;fill:var(--soft);font-size:24px}
+
+/* print: every slide on its own page, final frames */
+html.print,html.print body{height:auto;overflow:visible;background:#fff}
+html.print #view{position:static;display:block}
+html.print #deck{transform:none!important;width:auto;height:auto}
+html.print .s{display:flex;position:relative;width:1920px;height:1080px;break-after:page;page-break-after:always}
+html.print #hud,html.print #notes{display:none}
+html.print *,html.print *::before,html.print *::after{animation:none!important;transition:none!important}
+@page{size:1920px 1080px;margin:0}
+@media (prefers-reduced-motion:reduce){.s *,.s *::before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="view"><div id="deck">
+
+<!-- 1 · cover -->
+<section class="s cover cover1" data-part="0">
+ <div class="cv-t">
+  <div class="brand rise" style="--i:0"><img src="/*LOGO*/" alt="Arak University logo"><div><p class="uni">Arak University</p><p class="sm">Group 2 · Winter 2026</p></div></div>
+  <h1 class="rise" style="--i:1">Who sits next<br>to <span>whom?</span></h1>
+  <p class="lead rise" style="--i:2">Seating an exam hall with <b>Tabu Search (TS)</b></p>
+  <div class="team rise" style="--i:3">
+   <p class="tl2">Team</p>
+   <ol><li>Mohammad Amin Khosravian</li><li>Mahan Mashhadi</li><li>Mobina Mohseni</li><li>Amirreza Molaei</li></ol>
+  </div>
+  <p class="inst rise" style="--i:4"><span>Instructor</span> Majid Sepahvand, PhD</p>
+ </div>
+ <div class="cv-v pop" style="--i:2">
+  <div class="board">board · proctor</div>
+  <div data-w="hall" data-o='{"seed":7,"start":"id","run":1,"loop":1,"w":660,"links":1,"ms":230,"stat":1}'></div>
+ </div>
+ <aside class="notes">سلام به همه، وقتتون بخیر. ما گروه ۲ هستیم: <b>Mohammad Amin Khosravian</b>، <b>Mahan Mashhadi</b>، <b>Mobina Mohseni</b> و <b>Amirreza Molaei</b>. استاد درس دکتر <b>Majid Sepahvand</b> هستند. الگوریتم ما <b>Tabu Search</b> یا به اختصار <b>TS</b> است، یعنی «جست‌وجوی ممنوعه». سمت راست یک سالن امتحان می‌بینید که همین الان دارد خودش را مرتب می‌کند؛ هر کادر قرمز یعنی دو دانشجوی همرشته کنار هم نشسته‌اند و عدد <b>hard violations</b> پایین تصویر کم می‌شود. تا آخر ارائه دقیقاً می‌فهمید آنجا چه اتفاقی می‌افتد.</aside>
+</section>
+
+<!-- 2 · agenda -->
+<section class="s" data-part="0">
+ <header class="hd"><p class="eb rise">Today</p><h2 class="rise" style="--i:1">One hour, three stops</h2></header>
+ <div class="row grow" style="align-items:stretch">
+  <div class="card grow rise" style="--i:2"><span class="chip">15 min</span><p class="big">1</p><h3>The algorithm</h3><p class="d">How Tabu Search thinks, and why it doesn't get stuck.</p></div>
+  <div class="card grow rise" style="--i:3"><span class="chip cyan">30 min</span><p class="big" style="color:var(--cyan)">2</p><h3>Problem + demo</h3><p class="d">From an exam hall to a cost function, then a live demo.</p></div>
+  <div class="card grow rise" style="--i:4"><span class="chip violet">10 min</span><p class="big" style="color:var(--violet)">3</p><h3>Python code</h3><p class="d">The same ideas, line by line.</p></div>
+ </div>
+ <p class="txt fade" style="--i:6">The last 5 minutes are for your questions. No need to memorise anything.</p>
+ <aside class="notes">برنامه‌ی امروز سه ایستگاه دارد. اول، در بخش <b>The algorithm</b>، خود جستجوی ممنوعه را می‌شناسیم. بعد در <b>Problem + demo</b> سراغ سالن امتحان و یک دموی زنده می‌رویم. آخر هم در <b>Python code</b> همان ایده‌ها را در کد می‌بینیم. پنج دقیقه‌ی آخر مال سؤال‌های شماست، ولی اگر وسط کار سؤالی پیش آمد همان موقع بپرسید.</aside>
+</section>
+
+<!-- 3 · section 1 -->
+<section class="s sec" data-part="1">
+ <p class="num">1</p>
+ <span class="chip rise">Part 1</span>
+ <h2 class="rise" style="--i:1">Tabu Search</h2>
+ <p class="lead rise" style="--i:2">First the tool. The exam hall comes later.</p>
+ <div class="desks" data-desks></div>
+ <aside class="notes">بخش اول فقط درباره‌ی خود الگوریتم است. فعلاً کاری به صندلی و امتحان نداریم؛ اول ابزار را می‌شناسیم.</aside>
+</section>
+
+<!-- 4 · optimisation -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">Step one</p><h2 class="rise" style="--i:1">Optimisation: pick the best out of many</h2></header>
+ <div class="fx pop" style="--i:2;font-size:64px;align-self:center;padding:30px 80px"><i>x</i><sup>*</sup> <span class="op">=</span> <span class="k">arg min</span> <i>f</i>(<i>x</i>) , &nbsp; <i>x</i> <span class="op">∈</span> <i>S</i></div>
+ <div class="row" style="align-items:stretch">
+  <div class="card grow rise" style="--i:3"><span class="chip">S</span><h3>Search space</h3><p class="d">Every possible way to seat the students.</p></div>
+  <div class="card grow rise" style="--i:4"><span class="chip coral">f(x)</span><h3>Cost function</h3><p class="d">How "bad" a layout is. Lower is better.</p></div>
+  <div class="card grow rise" style="--i:5"><span class="chip green">x*</span><h3>Optimum</h3><p class="d">The layout with the lowest cost.</p></div>
+ </div>
+ <aside class="notes">کل بهینه‌سازی در همین یک خط فرمول است. سه کلمه را روی اسلاید ببینید: <b>Search space</b> یعنی همه‌ی جواب‌های ممکن، <b>Cost function</b> یعنی نمره‌ی بد بودن هر جواب، و <b>Optimum</b> یعنی جوابی که کمترین نمره را دارد. <b>arg min</b> هم یعنی «آن x‌ای که f را کمینه می‌کند». سخت نیست، نه؟ مشکل جای دیگری است.</aside>
+</section>
+
+<!-- 5 · search space -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">The catch</p><h2 class="rise" style="--i:1">So why not just try them all?</h2></header>
+ <div class="row mid" style="gap:70px">
+  <div class="col" style="flex:0 0 560px">
+   <p class="txt rise" style="--i:2">64 students, 80 seats. Possible layouts:</p>
+   <div class="fx pop" style="--i:3;font-size:52px">80! / 16! <span class="op">≈</span> 3.4 × 10<sup>105</sup></div>
+   <p class="txt rise" style="--i:4">Checking a billion layouts per second still wouldn't finish before the universe ends.</p>
+  </div>
+  <div class="grow" data-w="space"></div>
+ </div>
+ <aside class="notes">۶۴ دانشجو و ۸۰ صندلی داریم. تعداد چیدمان‌ها می‌شود <b>80! / 16!</b>، یعنی حدود ۳٫۴ ضربدر ده به توان ۱۰۵. نمودار کناری را ببینید: تعداد اتم‌های کل جهان حدود ده به توان هشتاد است. پس امتحان کردن همه‌ی حالت‌ها، یعنی <b>brute force</b>، اصلاً گزینه نیست و باید هوشمندانه بگردیم.</aside>
+</section>
+
+<!-- 6 · local search -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">Simple idea</p><h2 class="rise" style="--i:1">Local search: always walk downhill</h2></header>
+ <div class="row mid" style="gap:60px">
+  <div class="grow pop" style="--i:2" data-w="land" data-o='{"mode":"local"}'></div>
+  <div class="col" style="flex:0 0 600px">
+   <div class="fx rise" style="--i:3;font-size:40px"><i>x</i><sub><i>k</i>+1</sub> = <span class="k">arg min</span><sub><i>y</i> ∈ <i>N</i>(<i>x</i><sub><i>k</i></sub>)</sub> <i>f</i>(<i>y</i>)</div>
+   <p class="txt rise" style="--i:4">Take the best neighbour. If none is better, <b>stop</b>.</p>
+   <p class="sm rise" style="--i:5">Like walking down a mountain in fog: you only see your feet.</p>
+  </div>
+ </div>
+ <aside class="notes">ساده‌ترین روش <b>Local search</b> است: یک جواب داریم، همسایه‌هایش را نگاه می‌کنیم و به بهترینشان می‌رویم. در فرمول، <b>N(x)</b> یعنی همسایه‌های جواب فعلی. توپ خاکستری را ببینید: پایین می‌رود و ته اولین درّه می‌ایستد، چون از آنجا هر طرف برود بالا می‌رود. همان کلمه‌ی <b>stop</b> روی اسلاید.</aside>
+</section>
+
+<!-- 7 · neighbourhood -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">Neighbourhood</p><h2 class="rise" style="--i:1">A neighbour is one swap away</h2></header>
+ <div class="row mid" style="gap:70px">
+  <div class="col grow mid pop" style="--i:2">
+   <div data-w="nswap"></div>
+  </div>
+  <div class="col" style="flex:0 0 620px">
+   <div class="fx rise" style="--i:3;font-size:44px">|<i>N</i>(<i>x</i>)| = <i>n</i>(<i>n</i>−1)/2</div>
+   <div class="fx rise" style="--i:4;font-size:44px">80 × 79 / 2 = <span class="k">3160</span></div>
+   <p class="txt rise" style="--i:5">3,160 possible steps from any layout. A lot less than 10<sup>105</sup>!</p>
+  </div>
+ </div>
+ <aside class="notes">همسایه یعنی چیدمانی که فقط با یک <b>swap</b>، یعنی عوض کردن جای دو نفر، به آن می‌رسیم. با ۸۰ صندلی، <b>n(n−1)/2</b> می‌شود ۳۱۶۰ جفت. این عدد را کامپیوتر در چند میلی‌ثانیه بررسی می‌کند. پس به‌جای ده به توان ۱۰۵، هر بار فقط ۳۱۶۰ گزینه داریم.</aside>
+</section>
+
+<!-- 8 · trap -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">The trap</p><h2 class="rise" style="--i:1">We get stuck in a small valley</h2></header>
+ <div class="pop" style="--i:2;width:1240px;align-self:center" data-w="land" data-o='{"mode":"both","h":440}'></div>
+ <div class="legend fade" style="--i:4"><span><i style="background:#8D9BB8"></i>Local search: stays put</span><span><i style="background:var(--blue)"></i>Tabu Search: accepts a worse step and climbs out</span><span><i style="background:var(--coral)"></i>Recently visited, now tabu</span></div>
+ <aside class="notes">این مهم‌ترین تصویر بخش اول است. به درّه‌ی اول می‌گوییم <b>local optimum</b>. توپ خاکستری، یعنی <b>Local search</b>، همان‌جا می‌ماند. توپ آبی، یعنی <b>Tabu Search</b>، حاضر است یک قدم بدتر بردارد. ضربدرهای قرمز جاهایی‌اند که تازه رفته و فعلاً <b>tabu</b> هستند، پس برنمی‌گردد، از تپه رد می‌شود و به درّه‌ی عمیق‌تر یعنی <b>global optimum</b> می‌رسد.</aside>
+</section>
+
+<!-- 9 · history -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">A bit of history</p><h2 class="rise" style="--i:1">A 40-year-old idea that still works</h2></header>
+ <div class="tl grow">
+  <div class="rise" style="--i:2"><p class="y">1986</p><i class="bar"></i><h3>The name</h3><p class="txt">Fred Glover coins "tabu search" in a paper.</p></div>
+  <div class="rise" style="--i:3"><p class="y" style="color:var(--cyan)">1989</p><i class="bar" style="background:var(--cyan)"></i><h3>The method</h3><p class="txt">Two-part paper describes it in full.</p></div>
+  <div class="rise" style="--i:4"><p class="y" style="color:var(--violet)">1997</p><i class="bar" style="background:var(--violet)"></i><h3>The book</h3><p class="txt">Glover &amp; Laguna write <i>Tabu Search</i>.</p></div>
+  <div class="rise" style="--i:5"><p class="y" style="color:var(--green)">Today</p><i class="bar" style="background:var(--green)"></i><h3>Everywhere</h3><p class="txt">Flight scheduling, vehicle routing, chip design.</p></div>
+ </div>
+ <aside class="notes">این روش را <b>Fred Glover</b> در سال ۱۹۸۶ معرفی کرد. اسمش از کلمه‌ی <b>taboo</b> می‌آید، یعنی کاری که فعلاً قدغن است. در ۱۹۸۹ روش کامل منتشر شد و ۱۹۹۷ کتاب مرجعش با <b>Laguna</b> آمد. هنوز هم در زمان‌بندی پرواز و مسیریابی و طراحی تراشه زیاد استفاده می‌شود.</aside>
+</section>
+
+<!-- 10 · tabu list -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">The core</p><h2 class="rise" style="--i:1">Short-term memory: the tabu list</h2></header>
+ <div class="col pop" style="--i:2"><div data-w="queue"></div></div>
+ <div class="row mid">
+  <div class="fx rise" style="--i:3;font-size:42px;flex:0 0 auto"><span class="k">tabu</span>(<i>m</i>) ⟺ <i>it</i> &lt; <i>T</i>[<i>m</i>], &nbsp; <i>T</i>[<i>m</i>] = <i>it</i> + <span class="a">tenure</span></div>
+  <p class="txt grow rise" style="--i:4">Undoing a move is banned for a few steps. That number is the <b>tenure</b>.</p>
+ </div>
+ <aside class="notes">قلب الگوریتم <b>tabu list</b> است، یعنی یک حافظه‌ی کوتاه‌مدت. مثل علامت گچی روی کوچه‌هایی که تازه رفته‌ایم. هر حرکت جدید از چپ وارد لیست می‌شود و شمارش معکوس دارد؛ کارت قرمز یعنی قدم بعد آزاد می‌شود. به این چند قدم می‌گوییم <b>tenure</b>. در فرمول، <b>it</b> شماره‌ی قدم فعلی است و <b>T[m]</b> قدمی که حرکت m دوباره آزاد می‌شود.</aside>
+</section>
+
+<!-- 11 · aspiration -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">One exception</p><h2 class="rise" style="--i:1">Aspiration: tabu, unless it beats the record</h2></header>
+ <div class="fx pop" style="--i:2;font-size:50px;align-self:center"><span class="k">allowed</span>(<i>m</i>) = ¬<span class="r">tabu</span>(<i>m</i>) <span class="op">∨</span> <i>f</i>(<i>x</i> ⊕ <i>m</i>) &lt; <i>f</i>(<i>x</i><sup>*</sup>)</div>
+ <div class="row" style="align-items:stretch">
+  <div class="card grow rise" style="--i:3;border-color:#9ADBB8"><span class="chip green">allowed ✓</span><h3>Tabu, but a new record</h3><p class="d">It reaches the best layout we have ever seen. The rule shouldn't block it.</p></div>
+  <div class="card grow rise" style="--i:4;border-color:#F3B1B3"><span class="chip coral">rejected ✗</span><h3>Tabu and ordinary</h3><p class="d">Nothing special, probably leads back where we were. Skip it.</p></div>
+ </div>
+ <aside class="notes">یک استثنا داریم به اسم <b>aspiration criterion</b> یا «معیار آرزو». اگر حرکتی <b>tabu</b> باشد ولی ما را به بهترین جواب تا الان، یعنی <b>x*</b>، برساند، قانون را کنار می‌گذاریم و آن را <b>allowed</b> حساب می‌کنیم. اگر ممنوع و معمولی باشد، <b>rejected</b>. قانون برای کمک به ماست، نه برای اینکه دست‌وپایمان را ببندد.</aside>
+</section>
+
+<!-- 12 · diversification -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">When we're stuck</p><h2 class="rise" style="--i:1">Diversification: a good shake</h2></header>
+ <div class="row mid" style="gap:60px">
+  <div class="col" style="flex:0 0 640px">
+   <div class="fx rise" style="--i:2;font-size:38px;line-height:1.7">if &nbsp;<i>it</i> − <i>it</i><sub>best</sub> &gt; <span class="a">400</span><br>⇒ <span class="v">6</span> random swaps</div>
+   <p class="txt rise" style="--i:3">No new record for 400 steps? Make six random swaps and carry on from a fresh spot.</p>
+  </div>
+  <div class="grow pop" style="--i:3" data-w="kick"></div>
+ </div>
+ <aside class="notes">گاهی حتی با <b>tabu list</b> هم مدتی پیشرفت نمی‌کنیم. آن موقع <b>diversification</b> انجام می‌دهیم: اگر ۴۰۰ قدم رکورد بهتر نشد، شش <b>random swap</b> می‌زنیم. نمودار کناری از اجرای واقعی خودمان است: ناحیه‌ی خاکستری همان ۴۰۰ قدم بدون رکورد است و خط بنفش لحظه‌ی <b>shake</b>.</aside>
+</section>
+
+<!-- 13 · pseudocode -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">Putting it together</p><h2 class="rise" style="--i:1">The whole algorithm in 12 lines</h2></header>
+ <div class="row" style="gap:50px;align-items:center">
+  <pre class="code grow pop" style="--i:2" data-w="cycle" data-o='{"seq":[2,3,4,5,6,7,8,9,10,11]}'><span class="ln">x = initial_solution()</span><span class="ln">best = x</span><span class="ln">while not stop():</span><span class="ln">    moves = neighbours(x)</span><span class="ln">    m = best_allowed(moves, tabu, best)</span><span class="ln">    tabu.add(reverse(m), tenure)</span><span class="ln">    x = apply(x, m)</span><span class="ln">    if cost(x) &lt; cost(best):</span><span class="ln">        best = x</span><span class="ln">    elif stuck():</span><span class="ln">        x = shake(x)</span><span class="ln">return best</span></pre>
+  <div class="col" style="flex:0 0 520px">
+   <p class="rise" style="--i:3"><span class="chip">line 4</span> <span class="txt">neighbours</span></p>
+   <p class="rise" style="--i:4"><span class="chip coral">line 5</span> <span class="txt">tabu + aspiration</span></p>
+   <p class="rise" style="--i:5"><span class="chip amber">line 6</span> <span class="txt">update the tabu list</span></p>
+   <p class="rise" style="--i:6"><span class="chip green">line 8</span> <span class="txt">keep the best</span></p>
+   <p class="rise" style="--i:7"><span class="chip violet">line 10</span> <span class="txt">shake when stuck</span></p>
+  </div>
+ </div>
+ <aside class="notes">هر چیزی که تا اینجا گفتیم در همین دوازده خط <b>pseudocode</b> جا می‌شود. نوار آبی نشان می‌دهد هر دور حلقه از کجا رد می‌شود. برچسب‌های کناری را ببینید: خط ۴ <b>neighbours</b>، خط ۵ <b>best_allowed</b> که هم ممنوعه و هم <b>aspiration</b> را بررسی می‌کند، خط ۶ به‌روز کردن <b>tabu list</b>، خط ۸ نگه داشتن <b>best</b> و خط ۱۰ <b>shake</b>.</aside>
+</section>
+
+<!-- 14 · flowchart -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">Flowchart</p><h2 class="rise" style="--i:1">One loop, step by step</h2></header>
+ <div class="fade" style="--i:2" data-w="flow"></div>
+ <aside class="notes">نقطه‌ی قرمز را دنبال کنید. از بالا سمت چپ با <b>Start</b> شروع می‌کنیم، <b>conflicted seats</b> یعنی صندلی‌های مشکل‌دار را پیدا می‌کنیم و هر <b>swap</b> را با <b>Δ</b> می‌سنجیم. اگر حرکت <b>tabu</b> باشد، فقط وقتی قبولش می‌کنیم که <b>new record</b> بزند. بعد لیست ممنوعه را به‌روز می‌کنیم، بهترین را نگه می‌داریم، اگر گیر کرده بودیم <b>shake</b> می‌زنیم و سراغ دور بعد می‌رویم.</aside>
+</section>
+
+<!-- 15 · manual -->
+<section class="s" data-part="1">
+ <header class="hd"><p class="eb rise">By hand</p><h2 class="rise" style="--i:1">One full loop on four seats</h2></header>
+ <div data-w="manual" class="grow"></div>
+ <aside class="notes">بیایید یک دور را با دست برویم. چهار نفر در یک ردیف داریم: دو <b>CS</b> و دو <b>EE</b> که دوبه‌دو کنار هم‌اند، پس <b>cost</b> شش هزار است. همه‌ی <b>swap</b>ها را می‌سنجیم و <b>Δ</b> هر کدام را حساب می‌کنیم. بهترین را انجام می‌دهیم و آن دو نفر را در <b>tabu list</b> می‌نویسیم تا چند قدم برنگردند.</aside>
+</section>
+
+<!-- 16 · section 2 -->
+<section class="s sec" data-part="2">
+ <p class="num">2</p>
+ <span class="chip rise">Part 2</span>
+ <h2 class="rise" style="--i:1">Our problem: the exam hall</h2>
+ <p class="lead rise" style="--i:2">Now let's try the tool on a real headache.</p>
+ <div class="desks" data-desks></div>
+ <aside class="notes">حالا که ابزار را می‌شناسیم، برویم سراغ مسئله‌ی خودمان: چیدمان صندلی‌های سالن امتحان.</aside>
+</section>
+
+<!-- 17 · hook -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Exam morning</p><h2 class="rise" style="--i:1">The usual layout: by student ID</h2></header>
+ <div class="row mid" style="gap:60px">
+  <div class="cv-v pop" style="--i:2"><div class="board">board · proctor</div><div data-w="hall" data-o='{"seed":7,"start":"id","links":1,"w":800}'></div></div>
+  <div class="col grow">
+   <p class="big rise" style="--i:3;color:var(--coral)" data-w="count" data-o='{"to":95}'>95</p>
+   <p class="txt rise" style="--i:4">hard violations in this sample hall.</p>
+   <p class="txt rise" style="--i:5">IDs are grouped by major, so classmates end up side by side. Same paper, right next to you.</p>
+  </div>
+ </div>
+ <aside class="notes">معمولاً دانشجوها را <b>by student ID</b>، یعنی به ترتیب شماره‌ی دانشجویی، می‌نشانند. ولی شماره‌ها رشته‌به‌رشته‌اند، پس همه‌ی <b>CS</b>ها کنار هم می‌افتند. هر خط قرمز یک جفت همرشته است. نتیجه: ۹۵ <b>hard violation</b> در همین سالن نمونه.</aside>
+</section>
+
+<!-- 18 · rules -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">The rules</p><h2 class="rise" style="--i:1">Two hard rules, one soft rule</h2></header>
+ <div class="row" style="align-items:stretch">
+  <div class="card grow rise" style="--i:2"><span class="chip coral">hard</span><div class="mini" style="justify-content:flex-start"><span class="m" style="background:var(--cs);width:90px;height:64px;font-size:22px">CS</span><span class="m" style="background:var(--ee);width:90px;height:64px;font-size:22px">EE</span><span class="m" style="background:var(--cs);width:90px;height:64px;font-size:22px">CS</span></div><h3>No classmates side by side</h3><p class="d">Left, right, front, back or diagonal.</p></div>
+  <div class="card grow rise" style="--i:3"><span class="chip coral">hard</span><div class="mini" style="justify-content:flex-start"><span class="m" style="background:var(--ink);color:#fff;width:90px;height:64px;font-size:30px">!</span></div><h3>Flagged students up front</h3><p class="d">A past cheating record means rows 1–2 only.</p></div>
+  <div class="card grow rise" style="--i:4"><span class="chip amber">soft</span><div class="mini" style="justify-content:flex-start"><span class="m" style="background:var(--me);width:90px;height:64px;font-size:22px">ME</span><span class="m" style="background:#EEF2FB;width:90px;height:64px"></span><span class="m" style="background:var(--me);width:90px;height:64px;font-size:22px">ME</span></div><h3>One seat apart is too close</h3><p class="d">Classmates two seats apart: a small penalty.</p></div>
+ </div>
+ <p class="txt fade" style="--i:6">Plus a weight: the further back, the riskier. The proctor stands at the front.</p>
+ <aside class="notes">سه قانون داریم. <b>hard</b> یعنی حتماً باید رعایت شود و <b>soft</b> یعنی اگر شد رعایتش می‌کنیم. قانون سخت اول: <b>No classmates side by side</b>، از هر هشت طرف. قانون سخت دوم: <b>Flagged students</b>، یعنی کسانی که سابقه‌ی تقلب دارند، فقط در دو ردیف اول. قانون نرم: همرشته‌ها با یک صندلی فاصله هم کمی جریمه دارند. ردیف آخر را هم که همه دوست دارند؛ برای همین آنجا جریمه کمی بیشتر است.</aside>
+</section>
+
+<!-- 19 · neighbour weights -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Who is a neighbour?</p><h2 class="rise" style="--i:1">The easier to peek, the bigger the penalty</h2></header>
+ <div class="row mid" style="gap:90px">
+  <div class="nbr pop" style="--i:2"><div class="w1">1</div><div class="w2">2</div><div class="w1">1</div><div class="w3">3</div><div class="me">student</div><div class="w3">3</div><div class="w1">1</div><div class="w2">2</div><div class="w1">1</div></div>
+  <div class="col grow">
+   <div class="fx rise" style="--i:3;font-size:40px;line-height:1.8;text-align:left"><i>w</i>(Δ<i>r</i>, Δ<i>c</i>) = <span class="k">3</span> &nbsp;if Δ<i>r</i> = 0<br><span style="padding-left:4.6em"></span><span class="k">2</span> &nbsp;if Δ<i>c</i> = 0<br><span style="padding-left:4.6em"></span><span class="k">1</span> &nbsp;otherwise</div>
+   <p class="txt rise" style="--i:4">Side by side is easy, front and back a bit harder. Diagonal? You'd really have to turn your neck!</p>
+  </div>
+ </div>
+ <aside class="notes">همه‌ی همسایه‌ها یک اندازه خطرناک نیستند. به این عددها می‌گوییم <b>weight</b>. بغل‌دستی وزن ۳ دارد، جلویی و پشتی ۲، و مورب‌ها ۱. در فرمول، <b>Δr</b> فاصله‌ی ردیف و <b>Δc</b> فاصله‌ی ستون است: اگر Δr صفر باشد یعنی در یک ردیف‌اند.</aside>
+</section>
+
+<!-- 20 · graph model -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">The model</p><h2 class="rise" style="--i:1">See the hall as a graph</h2></header>
+ <div class="row mid" style="gap:60px">
+  <div class="pop" style="--i:2" data-w="graph"></div>
+  <div class="col grow">
+   <p class="txt rise" style="--i:3"><b>Vertex</b>: a seat.</p>
+   <p class="txt rise" style="--i:4"><b>Edge</b>: two neighbouring seats, weight 3, 2 or 1.</p>
+   <p class="txt rise" style="--i:5"><span class="bad" style="font-weight:700">Red edge</span>: classmates at both ends.</p>
+   <p class="txt rise" style="--i:6">Our job: seat people so no edge turns red.</p>
+  </div>
+ </div>
+ <aside class="notes">چون موضوع درس ما گراف است، سالن را یک <b>graph</b> می‌بینیم. هر صندلی یک <b>vertex</b> است و هر دو صندلی همسایه با یک <b>edge</b> وزن‌دار به هم وصل‌اند. هر یالی که دو سرش همرشته باشند <b>red edge</b> می‌شود. کار ما: آدم‌ها را طوری بچینیم که هیچ یال قرمزی نماند.</aside>
+</section>
+
+<!-- 21 · cost function -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Cost function</p><h2 class="rise" style="--i:1">All the rules in one number</h2></header>
+ <div class="fx pop" style="--i:2;font-size:38px;line-height:1.9;padding:30px 40px"><i>f</i>(<i>x</i>) = <span class="r"><i>H</i> · Σ<sub>(<i>p</i>,<i>q</i>) ∈ <i>E</i></sub> <i>w</i><sub><i>pq</i></sub> · [<i>m<sub>p</sub></i> = <i>m<sub>q</sub></i>]</span> <span class="op">+</span> <span class="v"><i>H</i> · Σ<sub><i>s</i></sub> [flag<sub><i>s</i></sub> ∧ row<sub><i>s</i></sub> &gt; 1]</span> <span class="op">+</span> <span class="a">Σ<sub>(<i>p</i>,<i>q</i>) ∈ <i>E</i><sub>2</sub></sub> 2 · α<sub><i>pq</i></sub> · [<i>m<sub>p</sub></i> = <i>m<sub>q</sub></i>]</span></div>
+ <div class="row" style="align-items:stretch">
+  <div class="card grow rise" style="--i:3"><span class="chip coral">term 1</span><p class="d">Neighbouring classmates, times the neighbour weight.</p></div>
+  <div class="card grow rise" style="--i:4"><span class="chip violet">term 2</span><p class="d">Flagged students who aren't in the front rows.</p></div>
+  <div class="card grow rise" style="--i:5"><span class="chip amber">term 3</span><p class="d">Classmates two seats apart. α goes from 1 (front) to 1.5 (back).</p></div>
+ </div>
+ <p class="sm fade" style="--i:7">H = 1000. Brackets [ ] mean 1 if the condition is true, else 0.</p>
+ <aside class="notes">ترسناک به نظر می‌رسد، ولی سه تکه‌ی ساده است و هر تکه یک رنگ دارد. <b>term 1</b> قرمز: جریمه‌ی همرشته‌های همسایه ضربدر وزن. <b>term 2</b> بنفش: <b>flagged</b>هایی که در ردیف جلو نیستند. <b>term 3</b> نارنجی: جریمه‌ی کوچک برای همرشته‌های دو صندلی دورتر؛ <b>α</b> از ۱ در ردیف اول تا ۱٫۵ در ردیف آخر است. <b>H</b> برابر هزار است، و صفر یعنی چیدمان بی‌نقص.</aside>
+</section>
+
+<!-- 22 · H = 1000 -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Why 1000?</p><h2 class="rise" style="--i:1">One hard violation outweighs every soft one</h2></header>
+ <div data-w="scale" class="pop" style="--i:2"></div>
+ <p class="txt rise" style="--i:5">So the search fixes the hard rules first, then the soft ones. We never have to tell it.</p>
+ <aside class="notes">چرا <b>H = 1000</b>؟ نمودار را ببینید: کوچک‌ترین <b>hard violation</b>، یعنی یک جفت مورب، هزار امتیاز است. ولی اگر همه‌ی قانون‌های نرم کل سالن با هم شکسته شوند، جمعشان حدود ۳۲۰ است. پس الگوریتم خودش اولویت‌ها را می‌فهمد و اول سراغ قانون‌های سخت می‌رود.</aside>
+</section>
+
+<!-- 23 · worked example -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Let's calculate</p><h2 class="rise" style="--i:1">What do these six seats cost?</h2></header>
+ <div data-w="calc" class="grow"></div>
+ <aside class="notes">با هم حساب کنیم. سه <b>CS</b> داریم که به هم چسبیده‌اند. یک جفت <b>side by side</b> است با وزن ۳، یک جفت <b>front/back</b> با وزن ۲، و یک جفت <b>diagonal</b> با وزن ۱. سه به‌علاوه‌ی دو به‌علاوه‌ی یک می‌شود شش، ضربدر هزار: شش هزار.</aside>
+</section>
+
+<!-- 24 · move -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">The move</p><h2 class="rise" style="--i:1">Swap two people. That's it!</h2></header>
+ <div class="row mid" style="gap:60px">
+  <div class="cv-v pop" style="--i:2"><div class="board">board · proctor</div><div data-w="hall" data-o='{"R":3,"C":5,"majors":[0,0,1,2,3,1,2,2,0,3,4,4,1,0],"start":"id","run":1,"loop":1,"w":700,"ms":1300,"links":1,"delta":1,"tenure":3}'></div></div>
+  <div class="col grow">
+   <p class="txt rise" style="--i:3">Each step swaps just two seats. Everyone else stays put.</p>
+   <p class="txt rise" style="--i:4">Empty seats count too: moving into one is also a swap.</p>
+   <p class="big rise" style="--i:5;font-size:72px" data-delta>Δ = 0</p>
+  </div>
+ </div>
+ <aside class="notes">حرکت ما همان <b>swap</b> است. این یک سالن کوچک است که <b>Tabu Search</b> واقعاً رویش اجرا می‌شود. هر بار دو صندلی عوض می‌شوند و عدد <b>Δ</b> نشان می‌دهد هزینه چقدر تغییر کرد: سبز یعنی بهتر شد، قرمز یعنی بدتر. صندلی خالی هم در بازی است: رفتن به صندلی خالی هم یک swap حساب می‌شود.</aside>
+</section>
+
+<!-- 25 · delta -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Speed trick</p><h2 class="rise" style="--i:1">Delta evaluation: only look around the swap</h2></header>
+ <div class="row mid" style="gap:70px">
+  <div class="col mid pop" style="--i:2"><div data-w="delta"></div><p class="stat" data-dcount></p></div>
+  <div class="col grow">
+   <div class="fx rise" style="--i:3;font-size:40px">Δ = <i>f</i><sub>local</sub>(after) − <i>f</i><sub>local</sub>(before)</div>
+   <div class="card rise" style="--i:4"><p class="d">Full cost: <b>80</b> seats × all neighbours</p><p class="d">Delta: just <b>2</b> seats × their neighbours</p></div>
+   <p class="txt rise" style="--i:5">We test thousands of moves per step, so this makes everything tens of times faster.</p>
+  </div>
+ </div>
+ <aside class="notes">ترفند سرعت ما <b>delta evaluation</b> است. وقتی جای دو نفر عوض می‌شود، فقط همسایه‌های همان دو صندلی تحت تأثیرند. پس به‌جای حساب کردن کل ۸۰ صندلی، فقط خانه‌های روشن را حساب می‌کنیم: <b>f local</b> قبل و بعد. چون در هر قدم هزاران حرکت را می‌سنجیم، این کار همه‌چیز را ده‌ها برابر سریع‌تر می‌کند.</aside>
+</section>
+
+<!-- 26 · tabu matrix -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Our tabu list</p><h2 class="rise" style="--i:1">A table: student × seat</h2></header>
+ <div class="row mid" style="gap:60px">
+  <div class="pop" style="--i:2" data-w="tmat"></div>
+  <div class="col grow">
+   <div class="fx rise" style="--i:3;font-size:38px"><i>T</i>[<i>s</i>][<i>p</i>] = <i>it</i> + 12 + rand(0..6)</div>
+   <p class="txt rise" style="--i:4">When Ali leaves seat 5, he can't come back to it for a while.</p>
+   <p class="txt rise" style="--i:5">The small random part stops us from falling into a repeating loop.</p>
+  </div>
+ </div>
+ <aside class="notes">ما <b>tabu list</b> را به شکل یک جدول <b>student × seat</b> نگه می‌داریم. هر خانه‌ی رنگی یعنی آن دانشجو فعلاً حق برگشتن به آن صندلی را ندارد و عددش شمارش معکوس است. در فرمول، <b>tenure</b> دوازده است به‌علاوه‌ی یک عدد تصادفی بین صفر تا شش؛ آن بخش <b>rand</b> نمی‌گذارد در یک الگوی تکراری گیر کنیم.</aside>
+</section>
+
+<!-- 27 · candidates -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Candidates</p><h2 class="rise" style="--i:1">We only touch the troubled seats</h2></header>
+ <div class="row mid" style="gap:60px">
+  <div class="grow pop" style="--i:2" data-w="cand"></div>
+  <div class="col" style="flex:0 0 520px">
+   <p class="txt rise" style="--i:3">If a student has no penalty, why move them?</p>
+   <p class="txt rise" style="--i:4">Each step: troubled seats (up to 40) × all seats.</p>
+   <p class="txt rise" style="--i:5">The tidier the hall, the fewer candidates and the faster each step.</p>
+  </div>
+ </div>
+ <aside class="notes">یک ترفند دیگر: فقط سراغ <b>conflicted seats</b> می‌رویم، یعنی صندلی‌هایی که جریمه دارند. حداکثر ۴۰ تا در هر قدم. این نمودار از اجرای واقعی است: تعداد <b>candidates</b> در هر قدم. اولش تقریباً همه مشکل دارند، ولی خیلی زود کم می‌شوند، و خط سبز لحظه‌ای است که <b>hard violation</b> صفر شد.</aside>
+</section>
+
+<!-- 28 · three starts -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Where to start?</p><h2 class="rise" style="--i:1">Three starting layouts for the same class</h2></header>
+ <div data-w="starts" class="grow"></div>
+ <aside class="notes">جستجو می‌تواند از هر چیدمانی شروع کند. سه <b>initial solution</b> برای یک کلاس را ببینید. <b>By student ID</b> بدترین است، <b>Random</b> کمی بهتر، و <b>Greedy</b> که هر نفر را در ارزان‌ترین جای خالی می‌نشاند خیلی بهتر است. ولی Greedy هم هنوز چند تخلف دارد و همین‌جا Tabu Search به کار می‌آید.</aside>
+</section>
+
+<!-- 29 · parameters -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Our settings</p><h2 class="rise" style="--i:1">Five numbers that shape the search</h2></header>
+ <div class="row" style="align-items:stretch;gap:26px">
+  <div class="card grow rise" style="--i:2"><p class="big" style="font-size:96px">12</p><h3>Tenure</h3><p class="d">plus a little randomness</p></div>
+  <div class="card grow rise" style="--i:3"><p class="big" style="font-size:96px;color:var(--cyan)">40</p><h3>Candidates</h3><p class="d">troubled seats per step, at most</p></div>
+  <div class="card grow rise" style="--i:4"><p class="big" style="font-size:96px;color:var(--violet)">400</p><h3>Patience</h3><p class="d">steps without progress before a shake</p></div>
+  <div class="card grow rise" style="--i:5"><p class="big" style="font-size:96px;color:var(--amber)">6</p><h3>Shake</h3><p class="d">random swaps</p></div>
+  <div class="card grow rise" style="--i:6"><p class="big" style="font-size:96px;color:var(--green)">6000</p><h3>Limit</h3><p class="d">steps, or until cost hits 0</p></div>
+ </div>
+ <aside class="notes">پنج پارامتر داریم. <b>Tenure</b> دوازده، <b>Candidates</b> چهل، <b>Patience</b> چهارصد قدم قبل از تکان، <b>Shake</b> شش جابه‌جایی تصادفی، و <b>Limit</b> شش هزار قدم یا تا وقتی هزینه صفر شود. این عددها را با آزمایش پیدا کردیم و چند اسلاید بعد نشان می‌دهیم چرا tenure دوازده است.</aside>
+</section>
+
+<!-- 30 · demo -->
+<section class="s" data-part="2" style="gap:22px;padding-top:70px">
+ <header class="hd"><p class="eb rise">Demo time!</p><h2 class="rise" style="--i:1;font-size:54px">Everything together, live</h2></header>
+ <div data-w="lab"></div>
+ <aside class="notes">وقت دموست. دکمه‌ی <b>Run</b> را بزنید و ببینید کادرهای قرمز کم می‌شوند و عدد <b>Hard</b> پایین می‌آید. با <b>Step</b> می‌توانیم قدم‌به‌قدم برویم. پیشنهاد: <b>Tenure</b> را روی صفر بگذارید تا ببینید همان جستجوی محلی می‌شود و گیر می‌کند. تیک <b>Risk map</b> هم هر صندلی را بر اساس جریمه‌اش رنگ می‌کند. نوار پایین همان حرکت‌های سبز و قرمز است.</aside>
+</section>
+
+<!-- 31 · cost chart -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">One run</p><h2 class="rise" style="--i:1">From 217,000 to almost zero</h2></header>
+ <div data-w="costchart" class="pop" style="--i:2"></div>
+ <div class="legend fade" style="--i:5"><span><i style="background:var(--blue)"></i>Best so far (never goes up)</span><span><i style="background:#A7B5D6"></i>Current (sometimes worse on purpose)</span><span><i style="background:var(--violet)"></i>Shake</span><span><i style="background:var(--green)"></i>Aspiration</span></div>
+ <aside class="notes">این نمودار یک اجرای کامل است. محور عمودی <b>log scale</b> است. خط آبی <b>Best so far</b> هیچ‌وقت بالا نمی‌رود؛ خط کم‌رنگ <b>Current</b> گاهی عمداً بالا می‌رود. در کادر <b>zoom</b> ببینید: در قدم ۲۷ همه‌ی تخلف‌های سخت رفتند و بقیه‌ی وقت صرف قانون نرم شد. تیک‌های بنفش بالای نمودار <b>Shake</b> هستند و نقطه‌های سبز <b>Aspiration</b>.</aside>
+</section>
+
+<!-- 32 · move strip -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">The moves</p><h2 class="rise" style="--i:1">Most moves don't improve. That's good.</h2></header>
+ <div data-w="moves" class="col"></div>
+ <aside class="notes">هر میله یک حرکت است. سبز یعنی <b>improved</b>، قرمز یعنی <b>worse on purpose</b>، و خاکستری یعنی هزینه عوض نشد. فقط حدود یک‌چهارم حرکت‌ها بهتر کردند. جستجوی محلی فقط سبزها را قبول می‌کرد و همان اول راه می‌ایستاد. این قرمزها و خاکستری‌ها همان چیزی‌اند که ما را از تله بیرون می‌آورند.</aside>
+</section>
+
+<!-- 33 · heatmap -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Risk map</p><h2 class="rise" style="--i:1">Before and after, through the proctor's eyes</h2></header>
+ <div data-w="heat" class="grow"></div>
+ <aside class="notes">اینجا هر صندلی بر اساس جریمه‌اش رنگ شده؛ به این می‌گوییم <b>risk map</b>. قرمز یعنی <b>high risk</b> و سبز یعنی <b>safe</b>. سمت چپ <b>Before</b>، یعنی چیدمان شماره‌ای، تقریباً همه‌اش قرمز است. سمت راست <b>After</b>، نتیجه‌ی Tabu Search، تقریباً همه‌اش سبز.</aside>
+</section>
+
+<!-- 34 · compare -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">The contest</p><h2 class="rise" style="--i:1">Four methods, ten different classes</h2></header>
+ <div data-w="compare"></div>
+ <aside class="notes">هر روش را روی ده کلاس متفاوت اجرا کردیم و میانگین <b>hard violations</b> را گرفتیم. <b>By student ID</b> حدود ۹۵، <b>Random</b> حدود ۳۶، <b>Greedy</b> حدود ۳، و <b>Tabu Search</b> صفر. در هر ده کلاس به صفر رسید و کمتر از نیم ثانیه طول کشید.</aside>
+</section>
+
+<!-- 35 · tenure sweep -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Experiment 1</p><h2 class="rise" style="--i:1">How long should the tenure be?</h2></header>
+ <div class="row mid" style="gap:60px">
+  <div class="grow pop" style="--i:2" data-w="sweep"></div>
+  <div class="col" style="flex:0 0 520px">
+   <p class="txt rise" style="--i:3">A hard class (31% from one major), six runs per value.</p>
+   <p class="txt rise" style="--i:4">Tenure <b>0</b> is plain local search: stuck in 5 runs out of 6.</p>
+   <p class="txt rise" style="--i:5">From <b>12</b> up, every run was solved. So we picked 12.</p>
+  </div>
+ </div>
+ <aside class="notes">آزمایش اول: <b>tenure</b> چقدر باشد؟ یک کلاس سخت ساختیم و برای هر مقدار شش بار اجرا کردیم. محور افقی tenure است و ارتفاع میله تعداد اجراهای حل‌شده. <b>Tenure 0</b> یعنی بدون حافظه، همان جستجوی محلی: پنج بار از شش بار گیر کرد. از <b>12</b> به بعد همه‌ی اجراها حل شدند. پس حافظه واقعاً لازم است.</aside>
+</section>
+
+<!-- 36 · difficulty -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Experiment 2</p><h2 class="rise" style="--i:1">When does the problem become impossible?</h2></header>
+ <div class="row mid" style="gap:56px">
+  <div class="grow pop" style="--i:2" data-w="diff"></div>
+  <div class="col" style="flex:0 0 470px">
+   <div data-w="checker" class="rise" style="--i:3"></div>
+   <p class="txt rise" style="--i:4">Like every other square on a chessboard: at most <b>20</b> students of one major fit without touching. That's 20 of 64, about 31%.</p>
+  </div>
+ </div>
+ <aside class="notes">آزمایش دوم: سهم بزرگ‌ترین رشته را از ۲۰ تا ۸۰ درصد بالا بردیم. شکل کناری را ببینید: مثل خانه‌های یک‌درمیان <b>chessboard</b>، حداکثر ۲۰ نفر از یک رشته بدون تماس جا می‌شوند، یعنی حدود ۳۱ درصد. بعد از خط‌چین قرمز اصلاً جواب بی‌نقص وجود ندارد. آنجا هم <b>Tabu</b> پایین‌ترین خط است و کم‌ضررترین چیدمان را پیدا می‌کند.</aside>
+</section>
+
+<!-- 37 · limits -->
+<section class="s" data-part="2">
+ <header class="hd"><p class="eb rise">Being honest</p><h2 class="rise" style="--i:1">Limits and next steps</h2></header>
+ <div class="row" style="align-items:stretch">
+  <div class="col grow">
+   <h3 class="rise" style="--i:2;color:var(--coral)">What we don't have yet</h3>
+   <div class="card rise" style="--i:3"><p class="d">No guarantee of the best possible answer.</p></div>
+   <div class="card rise" style="--i:4"><p class="d">The data is synthetic; we haven't tried a real class yet.</p></div>
+   <div class="card rise" style="--i:5"><p class="d">Results depend on the parameters.</p></div>
+  </div>
+  <div class="col grow">
+   <h3 class="rise" style="--i:2;color:var(--green)">Where else it helps</h3>
+   <div class="card rise" style="--i:3"><p class="d">Wedding seating (keep certain guests apart!)</p></div>
+   <div class="card rise" style="--i:4"><p class="d">Splitting a class into balanced project teams.</p></div>
+   <div class="card rise" style="--i:5"><p class="d">Arranging desks in an office.</p></div>
+  </div>
+ </div>
+ <aside class="notes">صادق باشیم. Tabu Search یک روش <b>heuristic</b> است، پس تضمین نمی‌کند بهترین جواب ممکن پیدا شود. داده‌هایمان <b>synthetic</b> یعنی ساختگی است و نتیجه به پارامترها حساس است. ولی همین ایده هر جا که بخواهیم آدم‌ها را با قانون کنار هم بچینیم کار می‌کند: از میز عروسی تا تیم‌های پروژه.</aside>
+</section>
+
+<!-- 38 · section 3 -->
+<section class="s sec" data-part="3">
+ <p class="num">3</p>
+ <span class="chip rise">Part 3</span>
+ <h2 class="rise" style="--i:1">The Python code</h2>
+ <p class="lead rise" style="--i:2">Everything you saw, in a few small files. Step by step, no stress.</p>
+ <div class="desks" data-desks></div>
+ <aside class="notes">حالا ببینیم همه‌ی این‌ها در کد پایتون چه شکلی است. نگران نباشید، قدم‌به‌قدم جلو می‌رویم.</aside>
+</section>
+
+<!-- 39 · structure -->
+<section class="s" data-part="3">
+ <header class="hd"><p class="eb rise">Structure</p><h2 class="rise" style="--i:1">The project at a glance</h2></header>
+ <div class="row" style="gap:50px;align-items:center">
+  <pre class="tree pop" style="--i:2">tabu-search/
+├── code/
+│   ├── seating/
+│   │   ├── <b>model.py</b>   <span class="c"># students, hall</span>
+│   │   ├── <b>cost.py</b>    <span class="c"># f(x) and Δ</span>
+│   │   ├── <b>tabu.py</b>    <span class="c"># the search</span>
+│   │   └── <b>greedy.py</b>  <span class="c"># starting layouts</span>
+│   ├── main.py        <span class="c"># run it</span>
+│   └── tests/
+├── presentation/  lab/
+└── README.md</pre>
+  <div class="col grow">
+   <p class="rise" style="--i:3"><span class="chip">model</span> <span class="txt">data: students and the hall</span></p>
+   <p class="rise" style="--i:4"><span class="chip coral">cost</span> <span class="txt">cost function and delta</span></p>
+   <p class="rise" style="--i:5"><span class="chip amber">tabu</span> <span class="txt">the Tabu Search loop</span></p>
+   <p class="rise" style="--i:6"><span class="chip green">greedy</span> <span class="txt">starting layouts</span></p>
+  </div>
+ </div>
+ <aside class="notes">کد را در چهار فایل کوچک گذاشته‌ایم و هر فایل فقط یک کار دارد. <b>model.py</b> داده‌ها، یعنی دانشجو و سالن. <b>cost.py</b> تابع هزینه و دلتا. <b>tabu.py</b> خود حلقه‌ی جستجو. <b>greedy.py</b> چیدمان‌های شروع. با <b>main.py</b> هم برنامه را اجرا می‌کنیم.</aside>
+</section>
+
+<!-- 40 · code flowchart -->
+<section class="s" data-part="3">
+ <header class="hd"><p class="eb rise">Before the code</p><h2 class="rise" style="--i:1">Which function calls which?</h2></header>
+ <div class="fade" style="--i:2" data-w="callflow"></div>
+ <aside class="notes">قبل از دیدن کد، این نقشه را داشته باشید. <b>main</b> با <b>make_class</b> یک کلاس می‌سازد، با <b>greedy</b> چیدمان اولیه را می‌گیرد و <b>tabu_search</b> را صدا می‌زند. داخل کادر خط‌چین، یعنی حلقه‌ی اصلی، هر قدم <b>best_move</b> با کمک <b>conflicted_seats</b> و <b>delta</b> و <b>is_tabu</b> بهترین حرکت را پیدا می‌کند، بعد <b>forbid</b> و <b>swap</b>. رنگ هر جعبه نشان می‌دهد در کدام فایل است.</aside>
+</section>
+
+<!-- 41 · model.py -->
+<section class="s" data-part="3">
+ <header class="hd"><p class="eb rise">model.py</p><h2 class="rise" style="--i:1">Students, the hall and neighbours</h2></header>
+ <div class="row" style="gap:44px;align-items:center">
+  <pre class="code py grow pop" style="--i:2;font-size:23px"><span class="fname">seating/model.py</span>@dataclass
+class Student:
+    sid: str        # "CS-1001"
+    major: str      # "CS", "EE", ...
+    flagged: bool   # past cheating record
+
+class Hall:
+    def neighbours(self, seat):
+        r, c = divmod(seat, self.cols)
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                rr, cc = r + dr, c + dc
+                if (dr or dc) and self.inside(rr, cc):
+                    w = 3 if dr == 0 else 2 if dc == 0 else 1
+                    yield rr * self.cols + cc, w</pre>
+  <div class="col" style="flex:0 0 460px">
+   <p class="txt rise" style="--i:3">A student is just three things: ID, major, record.</p>
+   <p class="txt rise" style="--i:4">Seats are numbered, and <b>divmod</b> gives row and column.</p>
+   <p class="txt rise" style="--i:5">The 3 / 2 / 1 weights are the neighbour table from before.</p>
+  </div>
+ </div>
+ <aside class="notes">اول داده‌ها. <b>Student</b> یک <b>dataclass</b> ساده با سه فیلد است: <b>sid</b>، <b>major</b> و <b>flagged</b>. در کلاس <b>Hall</b>، تابع <b>neighbours</b> هشت خانه‌ی اطراف هر صندلی را با وزنشان برمی‌گرداند. <b>divmod</b> از شماره‌ی صندلی، ردیف و ستون را می‌دهد، و خط وزن‌ها همان جدول ۳ و ۲ و ۱ است.</aside>
+</section>
+
+<!-- 42 · cost.py -->
+<section class="s" data-part="3">
+ <header class="hd"><p class="eb rise">cost.py</p><h2 class="rise" style="--i:1">Cost of one seat, and the delta trick</h2></header>
+ <div class="row" style="gap:30px;align-items:stretch">
+  <pre class="code py grow pop" style="--i:2;font-size:21px"><span class="fname">seating/cost.py</span>H = 1000
+
+def seat_cost(occ, hall, p, skip=None):
+    s = occ[p]
+    if s is None:
+        return 0
+    cost = H if s.flagged and hall.row(p) > 1 else 0
+    for q, w in hall.neighbours(p):
+        t = occ[q]
+        if q != skip and t and t.major == s.major:
+            cost += H * w
+    for q, w in hall.two_away(p):
+        t = occ[q]
+        if q != skip and t and t.major == s.major:
+            cost += w
+    return cost</pre>
+  <pre class="code py pop" style="--i:3;font-size:21px;flex:0 0 720px"><span class="fname">seating/cost.py</span>def delta(occ, hall, a, b):
+    def local():
+        return (seat_cost(occ, hall, a)
+                + seat_cost(occ, hall, b, skip=a))
+
+    before = local()
+    occ[a], occ[b] = occ[b], occ[a]
+    after = local()
+    occ[a], occ[b] = occ[b], occ[a]   # undo
+    return after - before</pre>
+ </div>
+ <aside class="notes">تابع <b>seat_cost</b> همه‌ی جریمه‌های یک صندلی را جمع می‌زند: اول جریمه‌ی <b>flagged</b>، بعد همسایه‌ها با <b>H * w</b>، بعد جریمه‌ی نرم <b>two_away</b>. تابع <b>delta</b> فقط دو صندلی را قبل و بعد از جابه‌جایی حساب می‌کند و بعد با <b>undo</b> جابه‌جایی را برمی‌گرداند. پارامتر <b>skip</b> نمی‌گذارد جفت a و b دو بار شمرده شود.</aside>
+</section>
+
+<!-- 43 · tabu loop -->
+<section class="s" data-part="3">
+ <header class="hd"><p class="eb rise">tabu.py</p><h2 class="rise" style="--i:1">The main loop</h2></header>
+ <div class="row" style="gap:44px;align-items:center">
+  <pre class="code py grow pop" style="--i:2;font-size:19px" data-w="cycle" data-o='{"seq":[4,5,8,9,10,11,12,13,14,16],"ms":1000}'><span class="fname">seating/tabu.py</span>def tabu_search(occ, hall, tenure=12, max_iter=6000, stall=400):
+    cur = best = total_cost(occ, hall)
+    best_occ, last = occ[:], 0
+    tabu = {}                            # (student, seat) -> free at
+    for it in range(1, max_iter + 1):
+        move = best_move(occ, hall, tabu, it, cur, best)
+        if move is None:
+            break
+        a, b, d = move
+        forbid(tabu, occ, a, b, it, tenure)
+        occ[a], occ[b] = occ[b], occ[a]
+        cur += d
+        if cur &lt; best:
+            best, best_occ, last = cur, occ[:], it
+        elif it - last &gt; stall:
+            cur, last = shake(occ, hall), it
+        if best == 0:
+            break
+    return best_occ, best</pre>
+  <div class="col" style="flex:0 0 420px">
+   <p class="txt rise" style="--i:3">The pseudocode from Part 1, for real this time.</p>
+   <p class="txt rise" style="--i:4"><b>forbid</b> runs before the swap, so it knows who left which seat.</p>
+   <p class="txt rise" style="--i:5">We keep <b>best_occ</b> apart, because the current layout sometimes gets worse.</p>
+  </div>
+ </div>
+ <aside class="notes">این تابع اصلی <b>tabu_search</b> است و خط‌به‌خط همان <b>pseudocode</b> بخش اول. <b>tabu</b> یک دیکشنری است که برای هر جفت دانشجو و صندلی، قدم آزادی را نگه می‌دارد. هر دور: <b>best_move</b>، بعد <b>forbid</b>، بعد swap. اگر رکورد زدیم <b>best_occ</b> را به‌روز می‌کنیم؛ اگر بیشتر از <b>stall</b> قدم پیشرفت نکردیم <b>shake</b> می‌زنیم. وقتی <b>best</b> صفر شد کار تمام است.</aside>
+</section>
+
+<!-- 44 · tabu rules -->
+<section class="s" data-part="3">
+ <header class="hd"><p class="eb rise">tabu.py</p><h2 class="rise" style="--i:1">Tabu and aspiration in code</h2></header>
+ <div class="row" style="gap:30px;align-items:stretch">
+  <pre class="code py grow pop" style="--i:2;font-size:21px"><span class="fname">seating/tabu.py</span>def best_move(occ, hall, tabu, it, cur, best):
+    pick, best_d = None, math.inf
+    for a in conflicted_seats(occ, hall)[:40]:
+        for b in range(hall.size):
+            if b == a or same_kind(occ[a], occ[b]):
+                continue
+            d = delta(occ, hall, a, b)
+            forbidden = (is_tabu(tabu, occ[a], b, it)
+                         or is_tabu(tabu, occ[b], a, it))
+            if forbidden and not cur + d &lt; best:
+                continue                # aspiration
+            if d &lt; best_d:
+                pick, best_d = (a, b, d), d
+    return pick</pre>
+  <pre class="code py pop" style="--i:3;font-size:21px;flex:0 0 640px"><span class="fname">seating/tabu.py</span>def is_tabu(tabu, s, seat, it):
+    return s is not None and \
+           tabu.get((s.sid, seat), 0) &gt; it
+
+def forbid(tabu, occ, a, b, it, tenure):
+    until = it + tenure + random.randint(0, tenure // 2)
+    for s, seat in ((occ[a], a), (occ[b], b)):
+        if s is not None:
+            tabu[(s.sid, seat)] = until</pre>
+ </div>
+ <aside class="notes"><b>best_move</b> همه‌ی جابه‌جایی‌های <b>conflicted_seats</b> را می‌سنجد، حداکثر ۴۰ صندلی. اگر حرکت <b>forbidden</b> باشد، فقط وقتی قبولش می‌کند که <b>cur + d &lt; best</b>، یعنی رکورد بزند؛ این همان <b>aspiration</b> است که در کامنت هم نوشته‌ایم. سمت راست، <b>is_tabu</b> نگاه می‌کند زمان آزادی رسیده یا نه، و <b>forbid</b> برای هر دو نفری که جابه‌جا شدند یک زمان آزادی می‌نویسد.</aside>
+</section>
+
+<!-- 45 · run -->
+<section class="s" data-part="3">
+ <header class="hd"><p class="eb rise">Running it</p><h2 class="rise" style="--i:1">One command, done</h2></header>
+ <div data-w="term" class="pop" style="--i:2"></div>
+ <aside class="notes">برنامه را با یک دستور اجرا می‌کنیم: <b>python main.py</b> با تعداد ردیف، ستون، دانشجو و <b>seed</b>. اول هزینه‌ی چیدمان <b>by student id</b> را چاپ می‌کند، بعد قدمی که <b>hard 0</b> شد، و در آخر سه ردیف اول سالن را نشان می‌دهد. خروجی را هم در <b>seating.csv</b> ذخیره می‌کند.</aside>
+</section>
+
+<!-- 46 · tests -->
+<section class="s" data-part="3">
+ <header class="hd"><p class="eb rise">Testing</p><h2 class="rise" style="--i:1">How do we know the delta is right?</h2></header>
+ <div class="row" style="gap:44px;align-items:center">
+  <pre class="code py grow pop" style="--i:2;font-size:23px"><span class="fname">tests/test_cost.py</span>def test_delta_matches_full_cost():
+    occ, hall = random_layout(seed=1)
+    for _ in range(500):
+        a, b = random.sample(range(hall.size), 2)
+        before = total_cost(occ, hall)
+        d = delta(occ, hall, a, b)
+        occ[a], occ[b] = occ[b], occ[a]
+        assert total_cost(occ, hall) - before == approx(d)
+
+def test_everyone_gets_one_seat():
+    occ, _ = tabu_search(*random_layout(seed=2))
+    seated = [s.sid for s in occ if s]
+    assert len(seated) == len(set(seated)) == 64</pre>
+  <div class="col" style="flex:0 0 460px">
+   <p class="txt rise" style="--i:3">We check delta against the full cost 500 times. One mismatch and the test fails.</p>
+   <p class="txt rise" style="--i:4">It saved us once: a pair was being counted twice.</p>
+  </div>
+ </div>
+ <aside class="notes">مهم‌ترین تست ما <b>test_delta_matches_full_cost</b> است: ۵۰۰ بار دلتا را با <b>total_cost</b> کامل مقایسه می‌کنیم. اگر دلتا اشتباه کند، الگوریتم بی‌صدا جواب بد می‌دهد، پس این تست خیلی ارزش دارد. یک بار واقعاً نجاتمان داد: یک جفت دو بار شمرده می‌شد. تست دوم، <b>test_everyone_gets_one_seat</b>، بررسی می‌کند هر نفر دقیقاً یک صندلی داشته باشد.</aside>
+</section>
+
+<!-- 47 · takeaways -->
+<section class="s" data-part="3">
+ <header class="hd"><p class="eb rise">Wrap-up</p><h2 class="rise" style="--i:1">If you remember only three things</h2></header>
+ <div class="take grow">
+  <div class="card rise" style="--i:2"><p class="n">1</p><h3>Memory beats the trap</h3><p class="d">The tabu list stops us going in circles.</p></div>
+  <div class="card rise" style="--i:3"><p class="n" style="color:var(--cyan)">2</p><h3>Cost + move</h3><p class="d">If you can put "bad" into a number, you can improve it.</p></div>
+  <div class="card rise" style="--i:4"><p class="n" style="color:var(--green)">3</p><h3>95 → 0</h3><p class="d">In under 50 steps and under a second.</p></div>
+ </div>
+ <aside class="notes">اگر از امروز فقط سه چیز یادتان بماند: اول، <b>Memory beats the trap</b>؛ حافظه کمک می‌کند از تله‌ی درّه‌ی کوچک فرار کنیم. دوم، <b>Cost + move</b>؛ هر مسئله‌ی واقعی را می‌شود به یک تابع هزینه و یک حرکت ترجمه کرد. سوم، با همین ایده‌ی ساده از ۹۵ تخلف به صفر رسیدیم، در کمتر از ۵۰ قدم.</aside>
+</section>
+
+<!-- 48 · sources -->
+<section class="s" data-part="3">
+ <header class="hd"><p class="eb rise">Sources</p><h2 class="rise" style="--i:1">Want to read more?</h2></header>
+ <div class="refs">
+  <p class="rise" style="--i:2">Glover, F. (1986). Future paths for integer programming and links to artificial intelligence. <i>Computers &amp; Operations Research</i>, 13(5), 533–549.</p>
+  <p class="rise" style="--i:3">Glover, F. (1989). Tabu Search — Part I. <i>ORSA Journal on Computing</i>, 1(3), 190–206.</p>
+  <p class="rise" style="--i:4">Glover, F. (1990). Tabu Search — Part II. <i>ORSA Journal on Computing</i>, 2(1), 4–32.</p>
+  <p class="rise" style="--i:5">Glover, F., &amp; Laguna, M. (1997). <i>Tabu Search</i>. Kluwer Academic Publishers.</p>
+  <p class="rise" style="--i:6">Gendreau, M., &amp; Potvin, J.-Y. (Eds.). (2019). <i>Handbook of Metaheuristics</i> (3rd ed.). Springer.</p>
+ </div>
+ <aside class="notes">اگر دوست داشتید عمیق‌تر بخوانید، مقاله‌های اصلی <b>Glover</b> و کتاب <b>Tabu Search</b> نوشته‌ی او و <b>Laguna</b> بهترین شروع‌اند. <b>Handbook of Metaheuristics</b> هم یک فصل مرور خوب دارد.</aside>
+</section>
+
+<!-- 49 · thanks -->
+<section class="s cover" data-part="3">
+ <div class="cv-t">
+  <span class="chip rise">The end</span>
+  <h1 class="rise" style="--i:1">Thanks for<br>being <span>here!</span></h1>
+  <p class="lead rise" style="--i:2">Your turn: ask anything. No question is too simple.</p>
+  <p class="sm rise" style="--i:3">Code, slides and lab: github.com/alirezainfotech/tabu-search</p>
+ </div>
+ <div class="cv-v pop" style="--i:2"><div class="board">board · proctor</div><div data-w="hall" data-o='{"seed":21,"start":"random","run":1,"loop":1,"w":700,"links":1,"ms":260,"stat":1}'></div></div>
+ <aside class="notes">ممنون که همراه ما بودید. حالا نوبت شماست؛ هر سؤالی دارید بپرسید، هیچ سؤالی ساده نیست. کد، اسلایدها و آزمایشگاه را هم در <b>GitHub</b> گذاشته‌ایم.</aside>
+</section>
+
+</div></div>
+<div id="notes"></div>
+<div id="hud">
+ <button id="prev" aria-label="Previous slide">← Prev</button>
+ <b id="count"></b>
+ <button id="next" aria-label="Next slide">Next →</button>
+ <button id="ntog">Notes (N)</button>
+ <a id="nlink" href="speaker-notes/notes.html" target="_blank" rel="noopener">Notes page</a>
+ <button id="fs">Fullscreen (F)</button>
+</div>
+<script>
+/*ENGINE*/
+</script>
+<script>
+const DATA = /*DATA*/;
+</script>
+<script>
+/*DECK*/
+</script>
+</body>
+</html>

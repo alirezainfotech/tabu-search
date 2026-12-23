@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam seating with Tabu Search</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1513);--ink:light-dark(#15201c,#e6ece9);--mute:light-dark(#5b6b65,#9aaba4);
+--board:light-dark(#1f3d33,#132820);--chalk:#f2f5ef;--line:light-dark(#dfe5e2,#26332e);
+--panel:light-dark(#f3f6f4,#16201c);--floor:light-dark(#eef1ee,#1a2420);--red:#d62839;--amber:#e48a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Zilla Slab",Georgia,serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.4vw,50px)}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:12px}
+h3{font-size:19px;margin-bottom:6px}
+.band{padding-block:clamp(24px,3.4vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--board);color:var(--chalk)}
+header p{max-width:68ch;margin:10px 0 0;color:#cfdcd5}
+.stats{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:22px}
+.stat b{display:block;font:700 clamp(26px,3vw,38px)/1 "Zilla Slab",Georgia,serif}
+.stat span{font-size:14px;color:#b9cac2}
+.stat.bad b{color:#ff8a95}.stat.ok b{color:#9be3b5}
+main .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
+@media(max-width:960px){main .wrap{grid-template-columns:minmax(0,1fr)}}
+.hallbox{background:var(--floor);border-radius:14px;padding:14px;position:relative}
+.front{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:14px;color:var(--mute)}
+.boardbar{flex:1;text-align:center;background:var(--board);color:var(--chalk);border-radius:6px;padding:6px 10px;font-weight:500}
+.door{border:2px dashed var(--mute);border-radius:6px;padding:4px 8px}
+.hallscroll{overflow-x:auto}
+.hall{position:relative;display:grid;gap:6px;min-width:max-content}
+.seat{position:relative;width:clamp(46px,6vw,64px);height:clamp(42px,5vw,52px);border-radius:7px;border:0;padding:3px;cursor:pointer;
+ font:600 13px/1.1 Inter,sans-serif;color:#15201c;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ box-shadow:inset 0 -3px 0 rgba(0,0,0,.14);transition:background-color .25s}
+.seat small{font-weight:400;font-size:11px;opacity:.8;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.seat.empty{background:transparent;box-shadow:inset 0 0 0 2px var(--line);color:var(--mute)}
+.seat.flash{outline:3px solid var(--ink);outline-offset:1px}
+.seat.sel{outline:3px solid var(--red);outline-offset:2px}
+.seat:focus-visible{outline:3px solid #2a7fff;outline-offset:2px}
+.tags{position:absolute;top:-5px;right:-4px;display:flex;gap:2px}
+.tag{font:700 10px/1 Inter,sans-serif;padding:2px 3px;border-radius:4px;background:#15201c;color:#fff}
+.tag.f{background:var(--red)}
+svg.links{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px;color:var(--mute)}
+.key .tag{margin-right:4px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+aside{display:grid;gap:16px}
+.card{background:var(--panel);border-radius:12px;padding:16px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2a7fff;outline-offset:2px}
+label{display:block;font-size:14px;color:var(--mute);margin-top:10px}
+label output{float:right;color:var(--ink);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--red);height:28px}
+select,input[type=number]{width:100%;font:16px Inter,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.rule{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:15px}
+.rule input[type=checkbox]{width:22px;height:22px;accent-color:var(--red);flex:none}
+.rule em{font-style:normal;font-size:12px;font-weight:600;padding:1px 6px;border-radius:10px;background:var(--red);color:#fff}
+.rule em.s{background:var(--mute)}
+.detail{font-size:15px}
+.detail ul{margin:6px 0 0;padding-left:18px}
+.detail .pen{color:var(--red)}
+.detail .good{color:#1f8a4c}
+.lower .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.lower .wrap{grid-template-columns:minmax(0,1fr)}}
+svg.chart{width:100%;height:220px;display:block;background:var(--panel);border-radius:12px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;align-items:center;font-size:15px}
+.bar .t{background:var(--panel);border-radius:6px;height:30px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--mute);border-radius:6px}
+.bar.best .t i{background:var(--red)}
+.bar .v{grid-column:2;font-size:13px;color:var(--mute);margin-top:-6px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.steps div{border-top:3px solid var(--board);padding-top:10px}
+.steps p{margin:4px 0 0;font-size:15px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.tabs button[aria-selected=true]{background:var(--board);border-color:var(--board);color:var(--chalk)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+.chartbox h3{margin-bottom:4px}
+.chartbox p{margin:0 0 8px;font-size:15px;color:var(--mute)}
+svg.sm{width:100%;height:210px;display:block;background:var(--panel);border-radius:12px}
+svg.strip{width:100%;height:70px;display:block;background:var(--panel);border-radius:12px}
+.chips{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.pair{display:grid;grid-template-columns:10em minmax(0,1fr);gap:4px 10px;align-items:center;font-size:15px;margin-bottom:10px}
+.pair .t{height:14px;background:var(--panel);border-radius:4px;overflow:hidden}
+.pair .t i{display:block;height:100%;border-radius:4px}
+.pair .n{font-size:13px;color:var(--mute)}
+.pair>span:first-child{grid-row:span 2}
+.prog{height:10px;background:var(--panel);border-radius:5px;overflow:hidden;margin:10px 0 4px}
+.prog i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.seat{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>Exam seating with Tabu Search</h1>
+  <p>Seat every student so that no two students of the same major sit side by side, and students flagged in past exams sit up front. Press Run and watch the red conflict lines disappear.</p>
+  <div class="stats">
+   <div class="stat" id="stHard"><b id="vHard">0</b><span>hard rule violations</span></div>
+   <div class="stat"><b id="vCost">0</b><span>total penalty</span></div>
+   <div class="stat"><b id="vBest">0</b><span>best penalty so far</span></div>
+   <div class="stat"><b id="vIter">0</b><span>iterations</span></div>
+  </div>
+ </div>
+</header>
+
+<main class="band">
+ <div class="wrap">
+  <section>
+   <div class="hallbox">
+    <div class="front"><span class="door">Door</span><span class="boardbar">Board and proctor</span><span>Back of hall below</span></div>
+    <div class="hallscroll"><div class="hall" id="hall"><svg class="links" id="links"></svg></div></div>
+    <div class="key" id="key"></div>
+   </div>
+   <p class="note">Students and names are generated sample data. Click a desk to see why that student is penalised. Push "Largest major" above about 30% and a perfect layout becomes impossible: the search then finds the least-bad one.</p>
+  </section>
+
+  <aside>
+   <div class="card">
+    <div class="btns">
+     <button class="primary" id="run">Run</button>
+     <button id="step">Step</button>
+     <button id="restart">Restart</button>
+    </div>
+    <label for="start">Starting layout</label>
+    <select id="start">
+     <option value="id">By student ID (the usual way)</option>
+     <option value="random">Random</option>
+     <option value="greedy">Greedy</option>
+    </select>
+    <label for="speed">Animation speed <output id="oSpeed"></output></label>
+    <input type="range" id="speed" min="1" max="200" value="12">
+    <p class="note" style="margin-top:0">Only changes how fast desks move on screen, not the result.</p>
+    <label for="tenure">Tabu tenure <output id="oTenure"></output></label>
+    <input type="range" id="tenure" min="1" max="60" value="12">
+    <label for="view">View</label>
+    <select id="view"><option value="major">Majors</option><option value="heat">Risk heatmap</option></select>
+   </div>
+
+   <div class="card detail" id="detail"><h3>Selected student</h3><p>Click a desk in the hall.</p></div>
+
+   <div class="card">
+    <h3>Rules</h3>
+    <div class="rule"><input type="checkbox" id="rMajor" checked><span>Same major not side by side <em>hard</em></span></div>
+    <div class="rule"><input type="checkbox" id="rFlag" checked><span>Flagged students in first 2 rows <em>hard</em></span></div>
+    <div class="rule"><input type="checkbox" id="rRing" checked><span>Same major not two seats away <em class="s">soft</em></span></div>
+    <div class="rule"><input type="checkbox" id="rProc" checked><span>Risk grows away from the proctor <em class="s">soft</em></span></div>
+    <label for="adj">Who counts as a neighbour</label>
+    <select id="adj">
+     <option value="weighted">Weighted: side 3, front/back 2, diagonal 1</option>
+     <option value="king">Sides, front, back and diagonals</option>
+     <option value="rook">Sides, front and back only</option>
+    </select>
+   </div>
+
+   <div class="card">
+    <h3>Exam hall</h3>
+    <div class="row2">
+     <div><label for="rows">Rows <output id="oRows"></output></label><input type="range" id="rows" min="4" max="12" value="8"></div>
+     <div><label for="cols">Columns <output id="oCols"></output></label><input type="range" id="cols" min="4" max="14" value="10"></div>
+    </div>
+    <label for="nstu">Students <output id="oStu"></output></label>
+    <input type="range" id="nstu" min="10" max="168" value="64">
+    <div class="row2">
+     <div><label for="majors">Majors <output id="oMaj"></output></label><input type="range" id="majors" min="2" max="8" value="5"></div>
+     <div><label for="skew">Largest major <output id="oSkew"></output></label><input type="range" id="skew" min="20" max="80" value="25"></div>
+    </div>
+    <div class="btns" style="margin-top:12px"><button id="regen">New class</button></div>
+    <p class="note">Draws a new random set of students for this hall.</p>
+   </div>
+  </aside>
+ </div>
+</main>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2>Metrics</h2>
+  <div class="tabs" role="tablist">
+   <button role="tab" id="tLive" aria-selected="true" data-p="pLive">Live</button>
+   <button role="tab" id="tRes" aria-selected="false" data-p="pRes">Results</button>
+   <button role="tab" id="tExp" aria-selected="false" data-p="pExp">Experiments</button>
+  </div>
+
+  <div id="pLive" role="tabpanel">
+   <div class="chartbox" style="margin-bottom:28px">
+    <h3>Penalty over iterations</h3>
+    <p>Red is the best layout found; grey is the current one, which gets worse on purpose to escape local optima. Purple ticks mark shakes (diversification), green ticks mark tabu moves allowed by aspiration. Log scale.</p>
+    <svg class="chart" id="chart"></svg>
+   </div>
+   <div class="chartbox">
+    <h3>Last 200 moves</h3>
+    <p id="mvText">Each bar is one move: green improved the layout, red made it worse. Tabu Search keeps moving even when every option is worse.</p>
+    <svg class="strip" id="strip"></svg>
+   </div>
+  </div>
+
+  <div id="pRes" role="tabpanel" hidden>
+   <div class="grid2">
+    <div class="chartbox"><h3>Violations per rule: start vs now</h3><p>Grey is the starting layout, red is the current one.</p><div id="pairs"></div></div>
+    <div class="chartbox"><h3>Neighbours from the same major</h3><p>Share of each major's neighbours who study the same subject. Grey is the start, red is now; lower is safer.</p><div id="mix"></div></div>
+   </div>
+   <div class="chartbox" style="margin-top:28px">
+    <h3>How does Tabu Search compare?</h3>
+    <div class="btns" style="margin-bottom:14px"><button id="compare">Compare on this hall</button></div>
+    <div class="bars" id="bars"><p class="note">Runs random, by-ID, greedy and Tabu Search seating on the same students and shows the penalty of each.</p></div>
+   </div>
+  </div>
+
+  <div id="pExp" role="tabpanel" hidden>
+   <div class="grid2">
+    <div class="chartbox">
+     <h3>Tabu tenure sweep</h3>
+     <p>Runs Tabu Search from a random layout with 8 tenure values, 2 seeds each, 600 iterations per run. Takes about 20 seconds.</p>
+     <div class="btns"><button id="runSweep">Run tenure sweep</button></div>
+     <div class="prog" id="swProg" hidden><i></i></div><p class="note" id="swNote"></p>
+     <svg class="sm" id="swPen" hidden></svg>
+     <svg class="sm" id="swIts" style="margin-top:12px" hidden></svg>
+    </div>
+    <div class="chartbox">
+     <h3>Difficulty curve</h3>
+     <p>Raises the largest major's share from 20% to 80% and records the hard violations left by each method. Takes about 10 seconds.</p>
+     <div class="btns"><button id="runDiff">Run difficulty curve</button></div>
+     <div class="prog" id="dfProg" hidden><i></i></div><p class="note" id="dfNote"></p>
+     <div class="chips" id="cDiff" hidden></div>
+     <svg class="sm" id="dfChart" hidden></svg>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+ <div class="wrap">
+  <h2>How the search works</h2>
+  <div class="steps">
+   <div><h3>Solution</h3><p>A seat for every student. Empty seats are allowed, which gives the search room to spread people out.</p></div>
+   <div><h3>Move</h3><p>Swap two desks. Only the seats around the two desks are re-scored, so thousands of moves are checked per second.</p></div>
+   <div><h3>Tabu list</h3><p>A student who just left a seat may not return to it for a number of iterations (the tenure), so the search can't loop.</p></div>
+   <div><h3>Aspiration</h3><p>A tabu move is still allowed if it produces the best layout seen so far.</p></div>
+   <div><h3>Diversification</h3><p>After 400 iterations without improvement, a few random swaps shake the layout out of a rut.</p></div>
+  </div>
+ </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const H=1000;
+const MAJ=[["CS","Computer science","#7cb7ff"],["EE","Electrical eng.","#ffc94d"],["ME","Mechanical eng.","#8ee0a1"],["CE","Civil eng.","#ff9fb3"],["CH","Chemistry","#c9a7ff"],["MA","Mathematics","#6fd6d6"],["PH","Physics","#ffb07a"],["BI","Biology","#c3d96b"]];
+const NAMES="Ali Sara Reza Neda Omid Mina Hamed Leila Kian Tara Arash Nima Shirin Parsa Yasmin Dara Saba Babak Roya Farid Elham Kaveh Niloufar Sina Mahsa Pouya Ava Behrad Golnaz Arman Setareh Ehsan Hana Navid Bahar Milad Parisa Soroush Ladan Amir Ziba Hooman Narges Peyman Azadeh Kamran Taraneh Mehdi Donya Yasin".split(" ");
+
+let inJob=false, cfg={seed:7}, P, st=null, running=false, raf=0, hist=[], selSeat=-1, flash=[];
+const RING=2;
+const ids=["rows","cols","nstu","majors","skew","speed","tenure","view","start","adj","rMajor","rFlag","rRing","rProc"];
+function readCfg(){for(const i of ids){const e=$(i);cfg[i]=e.type==="checkbox"?e.checked:(e.type==="range"||e.type==="number")?+e.value:e.value}}
+function writeCfg(c){for(const i of ids)if(i in c){const e=$(i);if(e.type==="checkbox")e.checked=c[i];else e.value=c[i]}}
+function labels(){
+ const m={oSpeed:"speed",oTenure:"tenure",oRows:"rows",oCols:"cols",oStu:"nstu",oMaj:"majors"};
+ for(const k in m)$(k).textContent=cfg[m[k]];
+ $("oSkew").textContent=cfg.skew+"%";
+}
+
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- problem instance ---------- */
+function build(){
+ const R=cfg.rows,C=cfg.cols,S=R*C,N=Math.min(cfg.nstu,S),M=cfg.majors,r=rng(cfg.seed);
+ const pick=a=>a[Math.floor(r()*a.length)];
+ const share=cfg.skew/100,rest=(1-share)/(M-1);
+ const stu=[];
+ for(let i=0;i<N;i++){
+  let x=r(),m=0;
+  if(x>=share){m=1+Math.min(M-2,Math.floor((x-share)/rest))}
+  stu.push({major:m,name:pick(NAMES),flag:false});
+ }
+ stu.sort((a,b)=>a.major-b.major);
+ const cnt=new Array(M).fill(0);
+ stu.forEach((s,i)=>{s.id=(MAJ[s.major][0])+"-"+(1001+cnt[s.major]++);s.i=i});
+ const nFlag=Math.min(Math.round(N*.05),C*2-2);
+ const order=[...stu.keys()].sort(()=>r()-.5);
+ let k=0;
+ for(let j=0;j<nFlag;j++)stu[order[k++]].flag=true;
+ P={R,C,S,N,M,stu};
+ buildNeighbours();
+}
+function buildNeighbours(){
+ const {R,C,S}=P,mode=cfg.adj;
+ P.nbr=[];P.ring=[];
+ for(let p=0;p<S;p++){
+  const r=Math.floor(p/C),c=p%C,n=[],g=[];
+  for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){
+   if(!dr&&!dc)continue;
+   const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=R||cc>=C)continue;
+   const q=rr*C+cc,ar=Math.abs(dr),ac=Math.abs(dc);
+   let w=0;
+   if(ar<=1&&ac<=1){
+    if(mode==="weighted")w=ar===0?3:ac===0?2:1;
+    else if(mode==="king")w=1;
+    else w=(ar+ac===1)?1:0;
+   }
+   if(w)n.push([q,w]);else g.push(q);
+  }
+  P.nbr.push(n);P.ring.push(g);
+ }
+}
+
+/* ---------- cost model ---------- */
+const row=p=>Math.floor(p/P.C),col=p=>p%P.C;
+function unary(s,p,out){
+ if(s<0)return 0;
+ const u=P.stu[s];let v=0;
+ if(cfg.rFlag&&u.flag&&row(p)>1){v+=H;out&&out.push(["hard","Flagged student is not in the first two rows"])}
+ return v;
+}
+function pf(p,q){return cfg.rProc?1+.5*(row(p)+row(q))/2/Math.max(1,P.R-1):1}
+function pair(s,t,w,p,q,out){
+ if(s<0||t<0)return 0;
+ const a=P.stu[s],b=P.stu[t];let v=0;
+ if(cfg.rMajor&&a.major===b.major){v+=H*w;out&&out.push(["hard","Same major as "+b.name+" ("+b.id+") next to them"])}
+ return v;
+}
+function ringPen(s,t,p,q){
+ if(s<0||t<0||!cfg.rRing)return 0;
+ return P.stu[s].major===P.stu[t].major?RING*pf(p,q):0;
+}
+function local(a,b){
+ const o=st.occ;
+ let v=unary(o[a],a)+unary(o[b],b);
+ for(const [j,w] of P.nbr[a])v+=pair(o[a],o[j],w,a,j);
+ for(const [j,w] of P.nbr[b])if(j!==a)v+=pair(o[b],o[j],w,b,j);
+ for(const j of P.ring[a])v+=ringPen(o[a],o[j],a,j);
+ for(const j of P.ring[b])if(j!==a)v+=ringPen(o[b],o[j],b,j);
+ return v;
+}
+function seatCost(p){
+ const o=st.occ,s=o[p];if(s<0)return 0;
+ let v=unary(s,p);
+ for(const [j,w] of P.nbr[p])v+=pair(s,o[j],w,p,j);
+ for(const j of P.ring[p])v+=ringPen(s,o[j],p,j);
+ return v;
+}
+const RULES=[["major","Same major adjacent","#d62839",1],["flag","Flagged not in front","#f08a24",1],["ring","Same major 2 seats away","#8a9a94",0]];
+function full(occ,seat){
+ const o=occ||st.occ,br={};let cost=0;
+ for(const r of RULES)br[r[0]]=0;
+ for(let p=0;p<P.S;p++){
+  const s=o[p];if(s<0)continue;
+  const u=P.stu[s];
+  cost+=unary(s,p);
+  if(cfg.rFlag&&u.flag&&row(p)>1)br.flag++;
+  for(const [j,w] of P.nbr[p]){
+   const t=o[j];if(j<p||t<0)continue;
+   cost+=pair(s,t,w,p,j);
+   if(cfg.rMajor&&u.major===P.stu[t].major)br.major++;
+  }
+  for(const j of P.ring[p]){const t=o[j];if(j<p||t<0)continue;const v=ringPen(s,t,p,j);if(v){cost+=v;br.ring++}}
+ }
+ return {cost,hard:br.major+br.flag,br};
+}
+function mix(occ){
+ const same=new Array(P.M).fill(0),tot=new Array(P.M).fill(0);
+ for(let p=0;p<P.S;p++){
+  const s=occ[p];if(s<0)continue;const m=P.stu[s].major;
+  for(const [j] of P.nbr[p]){const t=occ[j];if(t<0)continue;tot[m]++;if(P.stu[t].major===m)same[m]++}
+ }
+ return same.map((v,i)=>tot[i]?100*v/tot[i]:0);
+}
+
+/* ---------- state and starting layouts ---------- */
+function place(order){
+ const occ=new Int32Array(P.S).fill(-1),seat=new Int32Array(P.N);
+ order.forEach((s,p)=>{if(s>=0){occ[p]=s;seat[s]=p}});
+ return {occ,seat};
+}
+function initial(kind,r){
+ const {S,N}=P;
+ if(kind==="id"){
+  // students in ID order fill the hall row by row: majors end up clustered
+  const ord=new Array(S).fill(-1);for(let i=0;i<N;i++)ord[i]=i;return place(ord);
+ }
+ if(kind==="random"){
+  const ord=new Array(S).fill(-1);for(let i=0;i<N;i++)ord[i]=i;
+  for(let i=S-1;i>0;i--){const j=Math.floor(r()*(i+1));[ord[i],ord[j]]=[ord[j],ord[i]]}
+  return place(ord);
+ }
+ // greedy: hardest students first, each into the cheapest free seat
+ const save=st;
+ st={occ:new Int32Array(S).fill(-1),seat:new Int32Array(N).fill(0)};
+ const prio=s=>P.stu[s].flag?1:0;
+ const order=[...Array(N).keys()].sort((a,b)=>prio(b)-prio(a));
+ for(const s of order){
+  let best=-1,bv=Infinity;
+  for(let p=0;p<S;p++){
+   if(st.occ[p]>=0)continue;
+   st.occ[p]=s;st.seat[s]=p;
+   let v=unary(s,p);
+   for(const [j,w] of P.nbr[p])v+=pair(s,st.occ[j],w,p,j);
+   for(const j of P.ring[p])v+=ringPen(s,st.occ[j],p,j);
+   st.occ[p]=-1;
+   if(v<bv-1e-9||(Math.abs(v-bv)<1e-9&&r()<.3)){bv=v;best=p}
+  }
+  st.occ[best]=s;st.seat[s]=best;
+ }
+ const res={occ:st.occ,seat:st.seat};st=save;return res;
+}
+function newState(kind){
+ const r=rng(cfg.seed*31+7);
+ const lay=initial(kind,r);
+ st={occ:lay.occ,seat:lay.seat,it:0,tabu:new Int32Array(P.N*P.S),r,best:0,bestOcc:null,lastImp:0,shakes:0,done:false};
+ const f=full();st.cur=f.cost;st.best=f.cost;st.bestHard=f.hard;st.hard=f.hard;st.bestOcc=st.occ.slice();
+ st.startBr=f.br;st.br=f.br;st.startOcc=st.occ.slice();st.events=[];st.moves=[];
+ hist=[];record();
+}
+function record(){const f=full();st.br=f.br;st.hard=f.hard;hist.push({c:st.cur,b:st.best,it:st.it,br:f.br});if(hist.length>1600)hist=hist.filter((_,i)=>i%2===0||i===hist.length-1)}
+
+/* ---------- tabu search ---------- */
+function swap(a,b){
+ const o=st.occ,sa=o[a],sb=o[b];
+ o[a]=sb;o[b]=sa;
+ if(sa>=0)st.seat[sa]=b;if(sb>=0)st.seat[sb]=a;
+}
+function iterate(){
+ if(st.done)return;
+ const S=P.S,o=st.occ,ten=cfg.tenure;
+ const cand=[];
+ for(let p=0;p<S;p++)if(o[p]>=0&&seatCost(p)>0)cand.push(p);
+ if(!cand.length){st.cur=0;finish();return}
+ let bd=Infinity,ba=-1,bb=-1,ties=0,bt=false;
+ for(const a of cand){
+  for(let b=0;b<S;b++){
+   if(b===a)continue;
+   const sa=o[a],sb=o[b];
+   const before=local(a,b);swap(a,b);const after=local(a,b);swap(a,b);
+   const d=after-before;
+   const tabu=(sa>=0&&st.tabu[sa*S+b]>st.it)||(sb>=0&&st.tabu[sb*S+a]>st.it);
+   if(tabu&&!(st.cur+d<st.best-1e-9))continue;
+   if(d<bd-1e-9){bd=d;ba=a;bb=b;ties=1;bt=tabu}
+   else if(Math.abs(d-bd)<1e-9&&st.r()<1/(++ties)){ba=a;bb=b;bt=tabu}
+  }
+ }
+ st.it++;
+ if(ba<0)return;
+ const sa=o[ba],sb=o[bb];
+ swap(ba,bb);st.cur+=bd;flash=[ba,bb];
+ st.moves.push(bd);if(st.moves.length>200)st.moves.shift();
+ if(bt)st.events.push([st.it,"asp"]);
+ const jitter=()=>Math.floor(st.r()*(ten/2+1));
+ if(sa>=0)st.tabu[sa*S+ba]=st.it+ten+jitter();
+ if(sb>=0)st.tabu[sb*S+bb]=st.it+ten+jitter();
+ if(st.it%50===0){const f=full();st.cur=f.cost;st.hard=f.hard}
+ if(st.cur<st.best-1e-9){
+  const f=full();st.cur=f.cost;st.hard=f.hard;
+  st.best=f.cost;st.bestHard=f.hard;st.bestOcc=o.slice();st.lastImp=st.it;
+ }else if(st.it-st.lastImp>400){
+  for(let k=0;k<6;k++){const a=Math.floor(st.r()*S),b=Math.floor(st.r()*S);if(a!==b)swap(a,b)}
+  const f=full();st.cur=f.cost;st.hard=f.hard;st.lastImp=st.it;st.shakes++;st.events.push([st.it,"shake"]);
+ }
+ if(st.it>=6000)finish();
+}
+function finish(){
+ st.done=true;
+ st.occ=st.bestOcc.slice();st.seat=new Int32Array(P.N);
+ st.occ.forEach((s,p)=>{if(s>=0)st.seat[s]=p});
+ const f=full();st.cur=f.cost;st.hard=f.hard;st.br=f.br;
+ if(!inJob){record();stop()}
+}
+
+/* ---------- drawing ---------- */
+let seatEls=[];
+function buildHall(){
+ const h=$("hall");
+ h.style.gridTemplateColumns=`repeat(${P.C},auto)`;
+ h.querySelectorAll(".seat").forEach(e=>e.remove());
+ seatEls=[];
+ for(let p=0;p<P.S;p++){
+  const b=document.createElement("button");
+  b.className="seat";b.dataset.p=p;
+  h.appendChild(b);seatEls.push(b);
+ }
+}
+function heat(v){
+ if(v<=0)return "#dff3e5";
+ const t=Math.min(1,Math.log10(1+v)/Math.log10(1+3*H));
+ const g=Math.round(225-160*t),bl=Math.round(210-150*t);
+ return `rgb(255,${g},${bl})`;
+}
+function draw(){
+ const o=st.occ,heatMode=cfg.view==="heat";
+ for(let p=0;p<P.S;p++){
+  const e=seatEls[p],s=o[p];
+  if(s<0){e.className="seat empty";e.style.background="";e.innerHTML="<small>empty</small>";e.setAttribute("aria-label","Empty seat");continue}
+  const u=P.stu[s];
+  e.className="seat"+(flash.includes(p)&&running?" flash":"")+(p===selSeat?" sel":"");
+  e.style.background=heatMode?heat(seatCost(p)):MAJ[u.major][2];
+  let tags="";
+  if(u.flag)tags+='<span class="tag f">!</span>';
+  e.innerHTML=(tags?`<span class="tags">${tags}</span>`:"")+MAJ[u.major][0]+"<small>"+u.name+"</small>";
+  e.setAttribute("aria-label",u.name+", "+MAJ[u.major][1]);
+ }
+ drawLinks();
+ $("vHard").textContent=st.hard;
+ $("stHard").className="stat "+(st.hard?"bad":"ok");
+ $("vCost").textContent=Math.round(st.cur).toLocaleString();
+ $("vBest").textContent=Math.round(st.best).toLocaleString();
+ $("vIter").textContent=st.it.toLocaleString()+(st.done?" (done)":"");
+ $("run").textContent=running?"Pause":st.done?"Run again":"Run";
+ drawMetrics();
+ if(selSeat>=0)showDetail(selSeat);
+}
+function drawLinks(){
+ const svg=$("links"),o=st.occ;
+ const c=p=>{const e=seatEls[p];return [e.offsetLeft+e.offsetWidth/2,e.offsetTop+e.offsetHeight/2]};
+ let s="";
+ for(let p=0;p<P.S;p++){
+  const a=o[p];if(a<0)continue;
+  for(const [j,w] of P.nbr[p]){
+   if(j<p)continue;const b=o[j];if(b<0)continue;
+   if(!(cfg.rMajor&&P.stu[a].major===P.stu[b].major))continue;
+   const [x1,y1]=c(p),[x2,y2]=c(j);
+   s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d62839" stroke-width="4" stroke-linecap="round"/>`;
+  }
+ }
+ svg.innerHTML=s;
+}
+const ink=()=>getComputedStyle(document.body).color;
+const txt=(x,y,t,a="end",o=.65)=>`<text x="${x}" y="${y}" font-size="12" text-anchor="${a}" fill="${ink()}" fill-opacity="${o}">${t}</text>`;
+const hl=(x1,x2,y,o=.1)=>`<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="${ink()}" stroke-opacity="${o}"/>`;
+const fmtK=v=>v>=1000?(v/1000)+"k":String(v);
+function drawChart(){
+ const svg=$("chart"),W=svg.clientWidth||600,Hh=220,pad=38;
+ if(!hist.length)return;
+ const lg=v=>Math.log10(1+v),mx=Math.max(1,...hist.map(h=>lg(h.c)));
+ const maxIt=Math.max(1,hist[hist.length-1].it),x=it=>pad+(W-pad-12)*it/maxIt,y=v=>Hh-24-(Hh-44)*lg(v)/mx;
+ const line=k=>hist.map(h=>`${x(h.it).toFixed(1)},${y(h[k]).toFixed(1)}`).join(" ");
+ let s=hl(pad,W-12,Hh-24,.3);
+ for(const v of [10,100,1000,10000,100000])if(lg(v)<=mx)s+=txt(pad-6,y(v)+4,fmtK(v))+hl(pad,W-12,y(v));
+ for(const [it,k] of st.events)if(it<=maxIt)s+=`<line x1="${x(it)}" x2="${x(it)}" y1="6" y2="${k==="shake"?22:16}" stroke="${k==="shake"?"#7a1fa2":"#1f8a4c"}" stroke-width="2"/>`;
+ s+=`<polyline points="${line("c")}" fill="none" stroke="${ink()}" stroke-opacity=".35" stroke-width="1.5"/>`;
+ s+=`<polyline points="${line("b")}" fill="none" stroke="#d62839" stroke-width="3"/>`;
+ s+=txt(W-12,Hh-8,"iteration "+st.it.toLocaleString());
+ svg.innerHTML=s;
+}
+function drawStrip(){
+ const svg=$("strip"),W=svg.clientWidth||600,Hh=70,mid=35,m=st.moves,n=200,bw=(W-16)/n;
+ const lg=v=>Math.log10(1+Math.abs(v)),mx=Math.max(1,...m.map(lg));
+ let s=hl(8,W-8,mid,.25);
+ m.forEach((d,i)=>{
+  const h=Math.max(2,(mid-6)*lg(d)/mx),x=8+i*bw;
+  s+=d<-1e-9?`<rect x="${x}" y="${mid-h}" width="${Math.max(1,bw-1)}" height="${h}" fill="#1f8a4c"/>`:
+     d>1e-9?`<rect x="${x}" y="${mid}" width="${Math.max(1,bw-1)}" height="${h}" fill="#d62839"/>`:
+     `<rect x="${x}" y="${mid-1}" width="${Math.max(1,bw-1)}" height="2" fill="${ink()}" fill-opacity=".4"/>`;
+ });
+ svg.innerHTML=s;
+ if(m.length){
+  const worse=m.filter(d=>d>1e-9).length,better=m.filter(d=>d<-1e-9).length;
+  $("mvText").textContent=`Of the last ${m.length} moves, ${better} improved the layout (green, up), ${worse} made it worse on purpose (red, down) and ${m.length-better-worse} changed nothing (grey) while wandering across a plateau. Plain local search would stop at the first move that isn't an improvement.`;
+ }
+}
+function drawResults(){
+ const a=st.startBr,b=st.br;
+ $("pairs").innerHTML=RULES.map(r=>{
+  const v0=a[r[0]],v1=b[r[0]],mx=Math.max(1,v0,v1);
+  return `<div class="pair"><span>${r[1]}${r[3]?" (hard)":""}</span><span class="t"><i style="width:${100*v0/mx}%;background:#8a9a94"></i></span><span class="t"><i style="width:${100*v1/mx}%;background:#d62839"></i></span><span></span><span class="n">${v0} → ${v1}</span></div>`;
+ }).join("");
+ const m0=mix(st.startOcc),m1=mix(st.occ);
+ $("mix").innerHTML=m0.map((v,i)=>`<div class="pair"><span><i class="sw" style="background:${MAJ[i][2]}"></i>${MAJ[i][1]}</span><span class="t"><i style="width:${v}%;background:#8a9a94"></i></span><span class="t"><i style="width:${m1[i]}%;background:#d62839"></i></span><span></span><span class="n">${Math.round(v)}% → ${Math.round(m1[i])}%</span></div>`).join("");
+}
+function drawMetrics(){
+ if(!$("pLive").hidden){drawChart();drawStrip()}
+ if(!$("pRes").hidden)drawResults();
+ if(!$("pExp").hidden)drawExp();
+}
+function lineChart(id,xs,series,o){
+ const svg=$(id),W=svg.clientWidth||400,Hh=210,pad=42;
+ const all=series.flatMap(s=>s.v.filter(v=>v!=null)),ymax=Math.max(1,...all)*1.08;
+ const x=i=>pad+(W-pad-16)*(xs.length<2?0:(xs[i]-xs[0])/(xs[xs.length-1]-xs[0])),y=v=>Hh-30-(Hh-46)*v/ymax;
+ let s=hl(pad,W-16,Hh-30,.3)+txt(pad-6,Hh-26,0);
+ for(const f of [.5,1]){const v=Math.round(ymax*f/1.08);s+=txt(pad-6,y(v)+4,fmtK(v))+hl(pad,W-16,y(v))}
+ xs.forEach((v,i)=>s+=txt(x(i),Hh-15,o.fx?o.fx(v):v,"middle"));
+ if(o.vline!=null&&o.vline>xs[0]&&o.vline<xs[xs.length-1]){
+  const vx=pad+(W-pad-16)*(o.vline-xs[0])/(xs[xs.length-1]-xs[0]);
+  s+=`<line x1="${vx}" x2="${vx}" y1="10" y2="${Hh-30}" stroke="${ink()}" stroke-opacity=".5" stroke-dasharray="4 4"/>`+txt(vx+6,22,o.vlabel,"start",.8);
+ }
+ for(const se of series){
+  const pts=se.v.map((v,i)=>v==null?null:`${x(i).toFixed(1)},${y(v).toFixed(1)}`).filter(Boolean);
+  s+=`<polyline points="${pts.join(" ")}" fill="none" stroke="${se.c}" stroke-width="3"/>`;
+  se.v.forEach((v,i)=>{if(v!=null)s+=`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${se.c}"/>`});
+ }
+ s+=txt(W-16,12,o.ylab)+txt(W-16,Hh-1,o.xlab);
+ svg.innerHTML=s;
+}
+let expSweep=null,expDiff=null;
+function drawExp(){
+ if(expSweep){
+  const xs=expSweep.map(r=>r.t);
+  lineChart("swPen",xs,[{c:"#d62839",v:expSweep.map(r=>r.pen)}],{ylab:"average best penalty",xlab:"tabu tenure"});
+  lineChart("swIts",xs,[{c:"#1f3d33",v:expSweep.map(r=>r.its)}],{ylab:"iterations to 0 hard violations",xlab:"tabu tenure"});
+ }
+ if(expDiff){
+  const xs=expDiff.rows.map(r=>r.share);
+  lineChart("dfChart",xs,[{c:"#8a9a94",v:expDiff.rows.map(r=>r.random)},{c:"#e4b400",v:expDiff.rows.map(r=>r.greedy)},{c:"#d62839",v:expDiff.rows.map(r=>r.tabu)}],
+   {ylab:"hard violations left",xlab:"largest major share",fx:v=>v+"%",vline:expDiff.limit,vlabel:"perfect layout impossible →"});
+ }
+}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function showDetail(p){
+ const d=$("detail"),s=st.occ[p];
+ if(s<0){d.innerHTML="<h3>Empty seat</h3><p>Row "+(row(p)+1)+", seat "+(col(p)+1)+". Empty seats can be swapped with students.</p>";return}
+ const u=P.stu[s],out=[];
+ unary(s,p,out);
+ for(const [j,w] of P.nbr[p])pair(s,st.occ[j],w,p,j,out);
+ for(const j of P.ring[p])if(ringPen(s,st.occ[j],p,j))out.push(["soft","Same major as "+P.stu[st.occ[j]].name+" two seats away"]);
+ const traits=[MAJ[u.major][1]];
+ if(u.flag)traits.push("flagged in a past exam");
+ d.innerHTML=`<h3>${esc(u.name)} · ${esc(u.id)}</h3><p style="margin:0">Row ${row(p)+1}, seat ${col(p)+1}. ${esc(traits.join("; "))}.</p>`+
+  (out.length?"<ul>"+out.map(x=>`<li class="pen">${x[0]==="hard"?"Hard: ":"Soft: "}${esc(x[1])}</li>`).join("")+"</ul>":'<p class="good" style="margin:6px 0 0">No penalties at this seat.</p>');
+}
+
+/* ---------- loop and controls ---------- */
+function loop(){
+ const k=cfg.speed;
+ for(let i=0;i<k&&!st.done;i++)iterate();
+ if(!st.done)record();
+ draw();
+ if(running)raf=requestAnimationFrame(loop);
+}
+function start(){if(st.done)newState(cfg.start);running=true;draw();raf=requestAnimationFrame(loop)}
+function stop(){running=false;cancelAnimationFrame(raf)}
+function reset(rebuild){
+ stop();
+ if(rebuild){build();buildHall();selSeat=-1;$("detail").innerHTML="<h3>Selected student</h3><p>Click a desk in the hall.</p>";$("bars").innerHTML='<p class="note">Runs random, by-ID, greedy and Tabu Search seating on the same students and shows the penalty of each.</p>'}
+ newState(cfg.start);flash=[];
+ const chip=r=>`<span><i class="sw" style="background:${r[2]}"></i>${r[1]}</span>`;
+ $("cDiff").innerHTML=[["","Random","#8a9a94"],["","Greedy","#e4b400"],["","Tabu Search","#d62839"]].map(chip).join("");
+ const k=$("key");
+ k.innerHTML=MAJ.slice(0,P.M).map(m=>`<span><i class="sw" style="background:${m[2]}"></i>${m[1]}</span>`).join("")+
+  '<span><b class="tag f">!</b>flagged in a past exam</span><span><i class="sw" style="background:#d62839"></i>same major side by side</span>';
+ draw();
+}
+
+$("run").onclick=()=>running?(stop(),draw()):start();
+$("step").onclick=()=>{stop();if(st.done)newState(cfg.start);iterate();record();running=true;draw();running=false};
+$("restart").onclick=()=>reset(false);
+$("regen").onclick=()=>{cfg.seed=1+Math.floor(Math.random()*999999);reset(true)};
+$("hall").addEventListener("click",e=>{
+ const b=e.target.closest(".seat");if(!b)return;
+ const p=+b.dataset.p;
+ selSeat=p;draw();
+});
+const rebuildIds=["rows","cols","nstu","majors","skew"],rescoreIds=["rMajor","rFlag","rRing","rProc"];
+for(const i of ids)$(i).addEventListener("input",()=>{
+ readCfg();labels();
+ if(i==="cols"||i==="rows"){$("nstu").max=cfg.rows*cfg.cols;if(cfg.nstu>cfg.rows*cfg.cols){$("nstu").value=cfg.rows*cfg.cols;readCfg();labels()}}
+ if(rebuildIds.includes(i))reset(true);
+ else if(i==="adj"){buildNeighbours();stop();const f=full();st.cur=st.best=f.cost;st.hard=f.hard;st.bestOcc=st.occ.slice();st.done=false;restart0();draw()}
+ else if(rescoreIds.includes(i)){const f=full();st.cur=f.cost;st.hard=f.hard;st.best=f.cost;st.bestOcc=st.occ.slice();st.done=false;st.lastImp=st.it;restart0();draw()}
+ else if(i==="start")reset(false);
+ else draw();
+});
+
+$("compare").onclick=()=>{
+ stop();
+ const box=$("bars");box.innerHTML='<p class="note">Running all four methods…</p>';
+ setTimeout(()=>{
+  const keep=st,keepH=hist,res=[];inJob=true;
+  for(const [name,kind] of [["Random","random"],["By student ID","id"],["Greedy","greedy"]]){
+   const t0=performance.now();newState(kind);res.push({name,cost:st.cur,hard:st.hard,ms:performance.now()-t0});
+  }
+  const t0=performance.now();newState("greedy");
+  while(!st.done&&st.it<2500&&performance.now()-t0<6000)iterate();
+  if(!st.done)finish();
+  inJob=false;
+  res.push({name:"Tabu Search",cost:st.cur,hard:st.hard,ms:performance.now()-t0,best:true});
+  st=keep;hist=keepH;
+  const lg=v=>Math.log10(1+v),mx=Math.max(...res.map(r=>lg(r.cost)),1);
+  box.innerHTML=res.map(r=>`<div class="bar${r.best?" best":""}"><span>${r.name}</span><span class="t"><i style="width:${Math.max(2,100*lg(r.cost)/mx)}%"></i></span><span class="v">Penalty ${Math.round(r.cost).toLocaleString()} · ${r.hard} hard violations · ${r.ms<1000?Math.round(r.ms)+" ms":(r.ms/1000).toFixed(1)+" s"}</span></div>`).join("")+
+   '<p class="note">Bar length uses a log scale. Tabu Search starts from the greedy layout and runs up to 2,500 iterations.</p>';
+  draw();
+ },30);
+};
+
+function seatOf(occ){const se=new Int32Array(P.N);occ.forEach((s,p)=>{if(s>=0)se[s]=p});return se}
+function restart0(){st.startBr=full(st.startOcc,seatOf(st.startOcc)).br;record()}
+
+/* ---------- tabs ---------- */
+for(const t of document.querySelectorAll("[role=tab]"))t.onclick=()=>{
+ for(const u of document.querySelectorAll("[role=tab]")){const on=u===t;u.setAttribute("aria-selected",on);$(u.dataset.p).hidden=!on}
+ drawMetrics();
+};
+
+/* ---------- experiments (run in small slices so the page stays responsive) ---------- */
+function runJob(gen,prog,done){
+ const ctx={P,st,cfg:{...cfg},hist:[]};let it=null;
+ const tick=()=>{
+  const ui={P,st,cfg,hist},run=running;
+  ({P,st,cfg,hist}=ctx);inJob=true;
+  if(!it)it=gen();
+  const t0=performance.now();let r;
+  do{r=it.next()}while(!r.done&&performance.now()-t0<35);
+  ctx.P=P;ctx.st=st;ctx.cfg=cfg;ctx.hist=hist;
+  ({P,st,cfg,hist}=ui);inJob=false;running=run;
+  if(r.done)done(r.value);else{if(r.value!=null)prog(r.value);setTimeout(tick,0)}
+ };
+ setTimeout(tick,0);
+}
+function progress(id,f,text){const b=$(id+"Prog");b.hidden=false;b.firstChild.style.width=(100*f)+"%";$(id+"Note").textContent=text}
+$("runSweep").onclick=()=>{
+ $("runSweep").disabled=true;
+ const T=[1,3,6,10,15,20,30,45],SEEDS=2,ITER=600,base=cfg.seed;
+ runJob(function*(){
+  const res=[];let n=0;
+  for(const t of T){
+   let sp=0,si=0,ok=0;
+   for(let k=0;k<SEEDS;k++){
+    cfg.tenure=t;cfg.seed=base+k*101;build();newState("random");
+    let hit=null;
+    while(!st.done&&st.it<ITER){iterate();if(hit===null&&st.bestHard===0)hit=st.it;yield null}
+    if(!st.done)finish();
+    if(hit===null&&st.bestHard===0)hit=st.it;
+    sp+=st.best;if(hit!==null){si+=hit;ok++}
+    yield ++n/(T.length*SEEDS);
+   }
+   res.push({t,pen:sp/SEEDS,its:ok?si/ok:null});
+  }
+  return res;
+ },f=>progress("sw",f,`Running… ${Math.round(f*100)}%`),res=>{
+  expSweep=res;$("runSweep").disabled=false;
+  $("swPen").removeAttribute("hidden");$("swIts").removeAttribute("hidden");
+  const best=res.reduce((a,b)=>a.pen<=b.pen?a:b);
+  progress("sw",1,`Done. The best tenure here was ${best.t} (average penalty ${Math.round(best.pen)}). Missing points mean no run reached 0 hard violations within 600 iterations.`);
+  drawExp();
+ });
+};
+$("runDiff").onclick=()=>{
+ $("runDiff").disabled=true;
+ const SH=[20,30,40,50,60,70,80],ITER=500;
+ runJob(function*(){
+  const rows=[];let n=0,N=0;
+  for(const sh of SH){
+   cfg.skew=sh;build();N=P.N;
+   newState("random");const rnd=st.hard;
+   newState("greedy");const gr=st.hard;
+   while(!st.done&&st.it<ITER){iterate();yield null}
+   if(!st.done)finish();
+   rows.push({share:sh,random:rnd,greedy:gr,tabu:st.bestHard});
+   yield ++n/SH.length;
+  }
+  const R=cfg.rows,C=cfg.cols,cap=cfg.adj==="rook"?Math.ceil(R*C/2):Math.ceil(R/2)*Math.ceil(C/2);
+  return {rows,limit:Math.round(100*cap/N)};
+ },f=>progress("df",f,`Running… ${Math.round(f*100)}%`),res=>{
+  expDiff=res;$("runDiff").disabled=false;
+  $("dfChart").removeAttribute("hidden");$("cDiff").hidden=false;
+  progress("df",1,`Done. Above about ${res.limit}% the largest major has more students than seats that don't touch, so some violations can't be avoided.`);
+  drawExp();
+ });
+};
+
+const ro=new ResizeObserver(()=>{if(st){drawLinks();drawMetrics()}});
+ro.observe($("hall"));ro.observe($("chart"));ro.observe($("pairs"));
+
+function boot(d){
+ if(d&&d.cfg){writeCfg(d.cfg);if(d.cfg.seed)cfg.seed=d.cfg.seed}
+ readCfg();$("nstu").max=cfg.rows*cfg.cols;labels();reset(true);
+}
+window.claude?.hot?.snapshot?.(()=>({cfg}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
