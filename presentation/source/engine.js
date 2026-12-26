@@ -22,6 +22,7 @@ var SeatEngine = (function () {
 
   function Hall(R, C, stu) {
     this.R = R; this.C = C; this.S = R * C; this.stu = stu; this.N = stu.length;
+    this.work = 0; /* work units: one unit = scoring one seat */
     this.occ = new Int16Array(this.S).fill(-1);
     var nb = [], rg = [];
     for (var p = 0; p < this.S; p++) {
@@ -53,6 +54,7 @@ var SeatEngine = (function () {
   };
   /* Cost of every term that touches seat p (pairs counted in full). */
   Hall.prototype.seatCost = function (p) {
+    this.work++;
     if (this.occ[p] < 0) return 0;
     var c = this.unary(p), a = this.nb[p], b = this.rg[p], i;
     for (i = 0; i < a.length; i += 2) if (this.same(p, a[i])) c += H * a[i + 1];
@@ -66,6 +68,7 @@ var SeatEngine = (function () {
     return c;
   };
   Hall.prototype.local = function (x, y) {
+    this.work += 2;
     var c = this.unary(x) + this.unary(y), a, i;
     a = this.nb[x]; for (i = 0; i < a.length; i += 2) if (this.same(x, a[i])) c += H * a[i + 1];
     a = this.nb[y]; for (i = 0; i < a.length; i += 2) if (a[i] !== x && this.same(y, a[i])) c += H * a[i + 1];
@@ -80,6 +83,7 @@ var SeatEngine = (function () {
   /* Full evaluation: cost, number of same-major adjacent pairs, misplaced flagged students, soft pairs. */
   Hall.prototype.total = function () {
     var cost = 0, pairs = 0, flag = 0, soft = 0;
+    this.work += this.S;
     for (var p = 0; p < this.S; p++) {
       if (this.occ[p] < 0) continue;
       if (this.unary(p)) { cost += H; flag++; }
@@ -87,7 +91,7 @@ var SeatEngine = (function () {
       for (i = 0; i < a.length; i += 2) if (a[i] > p && this.same(p, a[i])) { cost += H * a[i + 1]; pairs++; }
       for (i = 0; i < b.length; i += 2) if (b[i] > p && this.same(p, b[i])) { cost += b[i + 1]; soft++; }
     }
-    return { cost: Math.round(cost), pairs: pairs, flag: flag, hard: pairs + flag, soft: soft };
+    return { cost: Math.round(cost * 1000) / 1000, pairs: pairs, flag: flag, hard: pairs + flag, soft: soft };
   };
 
   function layout(h, kind, seed) {

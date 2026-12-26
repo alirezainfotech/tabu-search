@@ -1,0 +1,23 @@
+/* Persian deck: right to left, in Shabnam (free, OFL, by Saber Rastikerdar); Vazirmatn as fallback.
+   Code, formulas, references and drawings stay left to right. */
+@font-face{font-family:"Shabnam";src:url("https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.1/dist/Shabnam-Light.woff2") format("woff2");font-weight:300;font-display:swap}
+@font-face{font-family:"Shabnam";src:url("https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.1/dist/Shabnam.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Shabnam";src:url("https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.1/dist/Shabnam-Medium.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Shabnam";src:url("https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.1/dist/Shabnam-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Shabnam";src:url("https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.1/dist/Shabnam-Bold.woff2") format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"Shabnam";src:url("https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.1/dist/Shabnam-Bold.woff2") format("woff2");font-weight:900;font-display:swap}
+:root{--head:"Shabnam","Vazirmatn",system-ui,sans-serif;--text:var(--head)}
+body,.s,button,select,input,option{font-family:var(--head)}
+.s{direction:rtl;text-align:right}
+.s h1,.s h2,.s h3,.s h4,.s .eb{letter-spacing:0;text-transform:none}
+.s p,.s li,.s dd,.s td{line-height:1.7}
+pre,code,.code,.term,.tree,.refs,math,svg,.fx{direction:ltr;unicode-bidi:isolate}
+.refs{text-align:left}
+.tbl th{text-align:right}
+.mtab td:first-child{border-radius:0 12px 12px 0;border-left:0;border-right:1px solid var(--line)}
+.keys .kh .kq:last-child{padding-left:0;padding-right:70px}
+.rctl .sm{margin-left:0;margin-right:8px}
+.tline .tax{background:linear-gradient(270deg,var(--coral),var(--blue),var(--cyan),var(--violet),var(--green));transform-origin:right}
+.pbar{left:auto;right:0;background:linear-gradient(270deg,var(--blue),var(--cyan))}
+.s [data-w="scaletab"] td,.s [data-w="scaletab"] th{padding-top:6px;padding-bottom:6px;line-height:1.35}
+.team li::before{content:counter(m,persian)}

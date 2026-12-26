@@ -495,12 +495,15 @@ W.lab = (el, o, ctx) => {
      <label>Speed <input type="range" min="1" max="6" value="3" data-sp></label>
      <label><input type="checkbox" data-heat style="width:24px;height:24px;accent-color:var(--blue)"> Risk map</label></div>
     <div class="kv"><div><small>Step</small><strong data-k="it">0</strong></div><div><small>Hard</small><strong data-k="hard" class="bad">0</strong></div><div><small>Soft</small><strong data-k="soft">0</strong></div><div><small>Cost</small><strong data-k="cost">0</strong></div><div><small>Best</small><strong data-k="best" style="color:var(--blue)">0</strong></div></div>
+    <p class="sm" data-status style="margin:-6px 0 0">Press Run. It stops by itself when it has nothing left to gain.</p>
     <div class="card" style="padding:16px 20px;gap:6px"><p class="sm">Cost over time (log scale)</p><svg data-ch viewBox="0 0 700 200" style="width:100%;height:auto;display:block"></svg></div>
     <div class="card" style="padding:16px 20px;gap:6px"><p class="sm">Last 120 moves: <span class="good">green</span> better, <span class="bad">red</span> worse, grey no change</p><div class="strip" data-strip style="height:56px"></div></div>
    </div></div>`;
   const q = s => $(s, el), hvEl = q("[data-h]");
-  let hv, seed = 7, running = false, curH = [], bestH = [], kinds = [];
-  const mkHall = () => { hv = new HallView(hvEl, { seed, start: q("[data-start]").value, w: 800, links: 1, tenure: +q("[data-ten]").value, heat: q("[data-heat]").checked }); curH = []; bestH = []; kinds = []; const c = hv.h.total().cost; curH.push(c); bestH.push(c); stats(); chart(); };
+  let hv, seed = 7, running = false, curH = [], bestH = [], kinds = [], lastBest = 0, finished = false;
+  const STALL = 500, LIMIT = 6000;
+  const status = (t, cls) => { const p = q("[data-status]"); p.textContent = t; p.className = "sm " + (cls || ""); };
+  const mkHall = () => { hv = new HallView(hvEl, { seed, start: q("[data-start]").value, w: 800, links: 1, tenure: +q("[data-ten]").value, heat: q("[data-heat]").checked }); curH = []; bestH = []; kinds = []; lastBest = 0; finished = false; status("Press Run. It stops by itself when it has nothing left to gain."); const c = hv.h.total().cost; curH.push(c); bestH.push(c); stats(); chart(); };
   const stats = () => {
     const t = hv.h.total(), it = hv.ts ? hv.ts.it : 0, best = hv.ts ? hv.ts.best : t.cost;
     const set = (k, v) => q(`[data-k="${k}"]`).textContent = v;
@@ -514,9 +517,21 @@ W.lab = (el, o, ctx) => {
     s.innerHTML = `<line x1="10" x2="690" y1="190" y2="190" stroke="#E1E8F5"/><polyline points="${P(a)}" fill="none" stroke="#A7B5D6" stroke-width="2"/><polyline points="${P(b)}" fill="none" stroke="#2457E6" stroke-width="4"/>`;
     q("[data-strip]").innerHTML = kinds.slice(-120).map(k => `<i class="${k > 0 ? "u" : k < 0 ? "dn" : "fl"}"></i>`).join("");
   };
-  const one = anim => { const mv = hv.step(anim); if (mv.a < 0) return false; curH.push(hv.ts.cur); bestH.push(hv.ts.best); kinds.push(mv.d < 0 ? 1 : mv.d > 0 ? -1 : 0); return hv.ts.best > 0; };
+  /* one step; returns false when the search should stop */
+  const one = anim => {
+    if (finished) return false;
+    const before = hv.ts ? hv.ts.best : Infinity, mv = hv.step(anim), t = hv.ts;
+    if (mv.a >= 0) { curH.push(t.cur); bestH.push(t.best); kinds.push(mv.d < 0 ? 1 : mv.d > 0 ? -1 : 0); }
+    if (t.best < before - 1e-9) lastBest = t.it;
+    const why = mv.a < 0 ? "no allowed move left" : t.best === 0 ? "a perfect layout (cost 0)"
+      : t.best < E.H && t.it - lastBest >= STALL ? `no new best for ${STALL} steps, with zero hard violations`
+      : t.it >= LIMIT ? `the ${faN(LIMIT)}-step limit` : null;
+    if (why) { finished = true; status(`Done after ${faN(t.it)} steps: ${why}. Best cost ${faN(t.best)}.`, t.best < E.H ? "good" : "bad"); }
+    else if (running) status(`Running… step ${faN(t.it)}`);
+    return !why;
+  };
   const runBtn = q("[data-run]");
-  const setRun = v => { running = v; runBtn.textContent = v ? "⏸ Pause" : "▶ Run"; };
+  const setRun = v => { running = v; runBtn.textContent = v ? "⏸ Pause" : finished ? "↻ Run again" : "▶ Run"; };
   mkHall();
   if (!ctx.live) { hv.finish(400); stats(); return; }
   const SP = [[400, 1], [200, 1], [100, 1], [50, 1], [50, 4], [50, 12]];
@@ -528,11 +543,11 @@ W.lab = (el, o, ctx) => {
     stats(); chart();
   });
   el.addEventListener("click", e => e.stopPropagation());
-  runBtn.onclick = () => setRun(!running);
+  runBtn.onclick = () => { if (finished) mkHall(); setRun(!running); };
   q("[data-step]").onclick = () => { setRun(false); one(true); stats(); chart(); };
   q("[data-new]").onclick = () => { setRun(false); seed++; mkHall(); };
   q("[data-start]").onchange = () => { setRun(false); mkHall(); };
-  q("[data-ten]").oninput = e => { q("[data-tv]").textContent = fa(e.target.value); hv.o.tenure = +e.target.value; if (hv.ts) hv.ts.tenure = +e.target.value; };
+  q("[data-ten]").oninput = e => { q("[data-tv]").textContent = fa(e.target.value); setRun(false); mkHall(); };
   q("[data-heat]").onchange = e => { hv.heat = e.target.checked; hv.draw(); };
 };
 
@@ -683,9 +698,146 @@ W.term = (el, o, ctx) => {
   ctx.after(35 * cmd.length + 500, () => { ctx.every(380, () => { if (j < out.length) { j++; draw(j < out.length); } }); });
 };
 
+/* ---------- Part 3: the comparison ---------- */
+const AL = {
+  bfs: { n: "BFS", c: "#8C9AB6", fam: "exact", d: "Fills seats one by one, level by level. Keeps the whole frontier in memory; finishing proves the optimum." },
+  dfs: { n: "DFS", c: "#6D53E0", fam: "exact", d: "Same tree, depth first, backtracking on hard rules and pruning anything costlier than the best (branch and bound)." },
+  greedy: { n: "Greedy", c: "#0B9DAE", fam: "constructive", d: "Flagged students first, then each student takes the cheapest free seat. One pass, never undoes a choice." },
+  hc: { n: "Hill climbing", c: "#E2940A", fam: "local search", d: "Same swaps and candidate list as TS, but only improving moves. Restarts from a random layout when stuck." },
+  sa: { n: "Simulated annealing", c: "#E5484D", fam: "local search", d: "One random swap at a time; a worse one is accepted with probability e^(−Δ/T), while T cools from 2000 to 0.3." },
+  ga: { n: "Genetic algorithm", c: "#109A55", fam: "population", d: "40 layouts; tournament selection, order crossover, swap mutation, 2 elites kept each generation." },
+  ts: { n: "Tabu Search", c: "#2457E6", fam: "local search", d: "Best allowed swap among conflicted seats, tabu tenure 12 + rand(0..6), aspiration, a shake after 400 steps." }
+};
+const ORDER = ["bfs", "dfs", "greedy", "hc", "sa", "ga", "ts"];
+const CT = D.contest;
+const cost1 = v => v == null || v === Infinity ? "—" : faN(v, v < 100 && v % 1 ? 1 : 0);
+
+W.contenders = el => {
+  const fc = { exact: "violet", constructive: "cyan", "local search": "", population: "green" };
+  el.innerHTML = ORDER.map((k, i) => `<div class="card rise" style="--i:${2 + i};border-top:6px solid ${AL[k].c}"><span class="chip ${fc[AL[k].fam]}">${AL[k].fam}</span><h3>${AL[k].n}</h3><p class="d">${AL[k].d}</p></div>`).join("") +
+    `<div class="card rise" style="--i:9;background:#F1F5FD"><h3>Four families</h3><p class="d"><b>Exact</b> can prove the optimum. <b>Constructive</b> builds once. <b>Local search</b> improves one layout. <b>Population</b> evolves many.</p></div>`;
+};
+
+W.scaletab = el => {
+  const sci = x => `10<sup>${faN(x, x % 1 ? 1 : 0)}</sup>`;
+  const tsTxt = r => r.ts.best >= E.H ? `<span class="no">${Math.round(r.ts.best / E.H)} hard</span>` : `<span class="ok">${cost1(r.ts.best)}</span>`;
+  const bfs = r => r.bfs.proven ? `<span class="ok">optimal, cost ${cost1(r.bfs.best)}</span>` : `<span class="no">out of memory</span> at seat ${r.bfs.depth + 1}`;
+  const dfs = r => r.dfs.proven ? (r.dfs.best == null ? `<span class="ok">proved: impossible</span>` : `<span class="ok">optimal, cost ${cost1(r.dfs.best)}</span>`)
+    : r.dfs.best == null ? `<span class="no">no valid layout</span>` : `best ${cost1(r.dfs.best)}, <span class="no">not proven</span>`;
+  const time = r => r.dfs.proven ? `${faN(r.dfs.nodes)} nodes` : `gave up at ${faN(r.dfs.nodes / 1e6)}M`;
+  el.innerHTML = `<table class="tbl"><tr><th>Hall</th><th>Students</th><th>Layouts</th><th>BFS, max 1M states</th><th>DFS, max 50M nodes</th><th>DFS work</th><th>Tabu Search cost</th></tr>${CT.scale.map(r =>
+    `<tr><td><b>${r.hall}</b></td><td class="n">${r.students}</td><td class="n">${sci(r.layouts)}</td><td>${bfs(r)}</td><td>${dfs(r)}</td><td class="sm">${time(r)}</td><td>${tsTxt(r)}</td></tr>`).join("")}</table>
+   <p class="sm" style="margin-top:12px"><b>All numbers are the cost f(x) in penalty points:</b> 0 = perfect, small numbers = only soft penalties (e.g. 2 = two classmates sitting two seats apart), 1000+ = a hard rule is broken. "1 hard" = one hard violation left. "Optimal" = proven best possible.</p>`;
+};
+
+W.results = el => {
+  const R = CT.runs, mxl = lg(4000);
+  const keys = ["ts", "sa", "hc", "ga", "greedy", "dfs", "bfs"];
+  el.innerHTML = `<div class="res">${keys.map((k, i) => {
+    const r = R[k], dots = r.hard.map(h => `<i class="${h === 0 ? "y" : h == null ? "nn" : ""}"></i>`).join("");
+    const val = r.mean == null ? `<span class="no">${k === "bfs" ? `out of memory at seat ${+String(r.extra[0]).match(/\d+/)[0] + 1}` : "no valid layout found"}</span>` : `<strong>${cost1(r.mean)}</strong> <span class="sm">± ${cost1(r.sd)}</span>`;
+    const w = r.mean == null ? 0 : Math.max(1.5, lg(r.mean) / mxl * 100);
+    return `<div class="rr rise" style="--i:${2 + i}"><span class="nm" style="color:${AL[k].c}">${AL[k].n}</span><span class="dt">${dots}</span><span class="bw"><i style="width:${w}%;background:${AL[k].c}"></i></span><span class="vl">${val}</span><span class="tm2">${r.time ? faN(r.time) + " ms" : ""}</span></div>`;
+  }).join("")}</div>
+  <div class="row" style="margin-top:6px;gap:40px"><p class="sm"><span class="dk y"></span> class finished with zero hard violations &nbsp; <span class="dk"></span> hard violations left &nbsp; <span class="dk nn"></span> no complete layout</p><p class="sm">Bar: final cost, log scale. Shorter is better. ${faN(CT.budget / 1e6)}M units each.</p></div>`;
+};
+
+W.anytime = el => {
+  el.innerHTML = "";
+  const cp = CT.checkpoints, F = frame(el, 1180, 600, { l: 150, b: 80, r: 170, t: 30 });
+  const lx = v => Math.log10(v), x0 = lx(cp[0]), x1 = lx(cp[cp.length - 1]), ymax = lg(250000);
+  const X = v => F.p.l + (lx(v) - x0) / (x1 - x0) * F.iw, Y = v => F.p.t + F.ih - lg(v) / ymax * F.ih;
+  let g = "";
+  for (const v of [0, 10, 100, 1000, 10000, 100000]) g += `<line class="gl" x1="${F.p.l}" x2="${F.w - F.p.r}" y1="${Y(v)}" y2="${Y(v)}"/>` + txt(F.p.l - 16, Y(v) + 8, faN(v), { "text-anchor": "end" });
+  for (const v of [1e4, 1e5, 1e6, 1e7]) g += txt(X(v), F.h - 40, `10${["⁴", "⁵", "⁶", "⁷"][Math.log10(v) - 4]}`);
+  g += `<line x1="${F.p.l}" x2="${F.w - F.p.r}" y1="${Y(1000)}" y2="${Y(1000)}" stroke="#E5484D" stroke-width="3" stroke-dasharray="10 8"/>`;
+  const ends = [];
+  for (const k of ["greedy", "ga", "sa", "hc", "ts"]) {
+    const cv = CT.runs[k].curve, pts = cp.map((u, i) => [X(u), Y(cv[i])]);
+    g += poly(pts, "ln drawn", `stroke="${AL[k].c}" stroke-width="${k === "ts" ? 7 : 4}" fill="none"`);
+    ends.push([k, pts[pts.length - 1][1]]);
+  }
+  ends.sort((a, b) => a[1] - b[1]); let last = -99;
+  ends.forEach(([k, y]) => { const yy = Math.max(y + 8, last + 30); last = yy; g += txt(F.w - F.p.r + 14, yy, AL[k].n.replace("Simulated annealing", "Sim. annealing").replace("Genetic algorithm", "Genetic alg."), { "text-anchor": "start", fill: AL[k].c, "font-weight": 800 }); });
+  g += txt(F.p.l + F.iw / 2, F.h - 4, "work units spent (log scale)", { class: "ax" }) + txt(26, F.p.t + F.ih / 2, "best cost, mean of 10 classes", { class: "ax", transform: `rotate(-90 26 ${F.p.t + F.ih / 2})` });
+  F.s.innerHTML = g;
+};
+
+W.succ = el => {
+  const keys = ["ts", "sa", "hc", "ga", "dfs", "greedy"], S = CT.succ;
+  el.innerHTML = `<table class="tbl sg"><tr><th>Largest major →</th>${S.map(r => `<th style="text-align:center">${Math.round(r.skew * 100)}%</th>`).join("")}</tr>${keys.map((k, i) =>
+    `<tr class="rise" style="--i:${2 + i}"><td style="color:${AL[k].c};font-weight:800">${AL[k].n}</td>${S.map(r => { const v = r[k]; return `<td class="cell" style="background:${v === 8 ? "#CDEEDC" : v ? "#FFF1D6" : "#FDECEC"}">${v} / 8</td>`; }).join("")}</tr>`).join("")}</table>`;
+};
+
+/* the live race */
+W.race = (el, o, ctx) => {
+  const A = SeatAlgos, R = 8, C = 10, STEPS = 170;
+  el.innerHTML = `<div class="col" style="gap:14px">
+   <div class="rctl"><button class="pri" data-go>▶ Start race</button><button data-new>New class</button>
+    <select data-b aria-label="Budget"><option value="1000000">Budget: 1M units</option><option value="3000000" selected>Budget: 3M units</option><option value="10000000">Budget: 10M units</option></select>
+    <span class="sm" data-msg>Every algorithm gets the same class and the same budget. The race ends when the budget is spent.</span></div>
+   <div class="race">${ORDER.map(k => `<div class="ln2" data-l="${k}"><h4>${AL[k].n}<span style="background:${AL[k].c}">${AL[k].fam}</span></h4><div class="mh" style="grid-template-columns:repeat(${C},28px)">${"<i></i>".repeat(R * C)}</div><div class="st2"><span data-s1></span><strong data-s2></strong></div><div class="pb"><i style="background:${AL[k].c}"></i></div></div>`).join("")}
+    <div class="ln2"><h4>Best cost so far <span style="background:var(--ink)">log</span></h4><svg data-ch viewBox="0 0 400 268" style="width:100%;height:auto"></svg></div></div></div>`;
+  let seed = 7, run = null;
+  const q = s => $(s, el);
+  const setup = () => {
+    const B = +q("[data-b]").value, stu = E.makeClass({ N: 64, seed });
+    run = { B, stu, i: 0, done: false, hist: {}, rs: {} };
+    ORDER.forEach(k => { run.rs[k] = A.start(k, stu, R, C, { seed, budget: B }); run.hist[k] = []; });
+    $$(".rank", el).forEach(e => e.remove());
+    draw();
+  };
+  const lane = k => {
+    const r = run.rs[k], L = q(`[data-l="${k}"]`), cells = $$(".mh i", L), h = r.h;
+    for (let p = 0; p < h.S; p++) {
+      const s = h.occ[p];
+      cells[p].style.background = s < 0 ? "#EEF2FB" : MC[h.stu[s].m];
+      cells[p].className = s >= 0 && h.hardAt(p) > 0 ? "x" : "";
+    }
+    let s1, s2;
+    if (k === "bfs") { s1 = r.outOfMemory ? `out of memory, seat ${r.depth + 1}` : r.done ? "finished" : `seat ${r.depth + 1} · ${faN(r.front.length - r.i + r.next.length)} states`; s2 = r.best === Infinity ? "—" : cost1(r.best); }
+    else if (k === "dfs") { s1 = r.best === Infinity ? `searching… seat ${Math.max(0, r.p) + 1} of 80` : "best complete layout"; s2 = cost1(r.best); }
+    else { const hd = A.hardOf(R, C, run.stu, r.bestOcc); s1 = hd == null ? "" : hd ? `${hd} hard left` : "0 hard ✓"; s2 = cost1(r.best); }
+    $("[data-s1]", L).textContent = s1; $("[data-s2]", L).textContent = s2;
+    $(".pb i", L).style.width = Math.min(100, (r.done && !r.outOfMemory && k !== "dfs" ? Math.max(r.h.work, run.B * run.i / STEPS) : r.h.work) / run.B * 100) + "%";
+  };
+  const chart = () => {
+    const s = q("[data-ch]"), W2 = 400, H2 = 268, l = 8, mx = lg(250000), n = STEPS;
+    const X = i => l + i / n * (W2 - 2 * l), Y = v => H2 - 10 - lg(v) / mx * (H2 - 30);
+    let g = `<line x1="${l}" x2="${W2 - l}" y1="${Y(1000)}" y2="${Y(1000)}" stroke="#E5484D" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${W2 - l}" y="${Y(1000) - 6}" text-anchor="end" font-size="14" fill="#E5484D" font-family="Vazirmatn">no hard violations below</text>`;
+    ORDER.forEach(k => { const hs = run.hist[k].map((v, i) => [i, v]).filter(p => p[1] !== Infinity); if (hs.length > 1) g += `<polyline points="${hs.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}" fill="none" stroke="${AL[k].c}" stroke-width="${k === "ts" ? 4 : 2.5}"/>`; });
+    s.innerHTML = g;
+  };
+  const draw = () => { ORDER.forEach(lane); chart(); };
+  const finish = () => {
+    run.done = true;
+    const rank = ORDER.slice().sort((a, b) => run.rs[a].best - run.rs[b].best);
+    rank.forEach((k, i) => { if (run.rs[k].best === Infinity) return; mk("div", { class: "rank r" + (i + 1) }, q(`[data-l="${k}"]`), String(i + 1)); });
+    const w = run.rs[rank[0]];
+    q("[data-msg]").innerHTML = `Finished: <b>${AL[rank[0]].n}</b> wins with cost ${cost1(w.best)}, then ${AL[rank[1]].n} (${cost1(run.rs[rank[1]].best)}) and ${AL[rank[2]].n} (${cost1(run.rs[rank[2]].best)}).`;
+    q("[data-go]").textContent = "↻ Race again";
+  };
+  const tick = () => {
+    run.i++;
+    const target = run.B * run.i / STEPS;
+    ORDER.forEach(k => { const r = run.rs[k]; if (!r.done) r.advance(target); run.hist[k].push(r.best); });
+    draw();
+    q("[data-msg]").textContent = `Spent ${faN(target / 1e6, 1)}M of ${faN(run.B / 1e6)}M units each…`;
+    if (run.i >= STEPS) finish();
+  };
+  setup();
+  if (!ctx.live) { while (run.i < STEPS) { run.i++; const t = run.B * run.i / STEPS; ORDER.forEach(k => { const r = run.rs[k]; if (!r.done) r.advance(t); run.hist[k].push(r.best); }); } draw(); finish(); return; }
+  let going = false;
+  ctx.every(65, () => { if (going && run && !run.done) tick(); if (run && run.done) going = false; });
+  el.addEventListener("click", e => e.stopPropagation());
+  q("[data-go]").onclick = () => { if (run.done || run.i > 0 && !going) { if (run.done) setup(); } going = !going || run.done; if (run.done) { setup(); going = true; } q("[data-go]").textContent = going ? "⏸ Pause" : "▶ Resume"; };
+  q("[data-new]").onclick = () => { going = false; seed++; setup(); q("[data-go]").textContent = "▶ Start race"; q("[data-msg]").textContent = `New class (seed ${seed}). Press Start.`; };
+  q("[data-b]").onchange = () => { going = false; setup(); q("[data-go]").textContent = "▶ Start race"; };
+};
+
 /* ---------- deck shell ---------- */
 const slides = $$("#deck > .s"), N = slides.length;
-const PART = { 0: "Intro", 1: "Part 1 · Algorithm", 2: "Part 2 · Problem", 3: "Part 3 · Code" };
+const PART = { 0: "Intro", 1: "Part 1 · The problem", 2: "Part 2 · Tabu Search", 3: "Part 3 · Our hall", 4: "Part 4 · Comparison", 5: "Part 5 · Code" };
 slides.forEach((s, i) => {
   if (i > 0) mk("div", { class: "ft" }, s, `<span>${PART[s.dataset.part] || ""}</span><span class="pg">${i + 1} / ${N}</span>`);
   mk("i", { class: "pbar", style: `width:${(i + 1) / N * 100}%` }, s);
@@ -706,8 +858,6 @@ function show(i) {
   slides[cur].classList.remove("on"); cur = i; slides[cur].classList.add("on");
   ctx = new Ctx(true); init(slides[cur], ctx);
   $("#count").textContent = `${cur + 1} / ${N}`;
-  const n = $("aside.notes", slides[cur]), h = $("h1, h2", slides[cur]);
-  $("#notes").innerHTML = `<span class="nh">Slide ${cur + 1}${h ? " · " + h.innerText.replace(/\s+/g, " ") : ""}</span>` + (n ? n.innerHTML : "");
   try { history.replaceState(null, "", "#" + (cur + 1)); } catch (e) {}
 }
 if (PRINT) {
@@ -717,16 +867,15 @@ if (PRINT) {
   addEventListener("resize", fit); fit();
   $("#prev").onclick = () => show(cur - 1);
   $("#next").onclick = () => show(cur + 1);
-  $("#ntog").onclick = () => $("#notes").classList.toggle("on");
   $("#fs").onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} };
   addEventListener("keydown", e => {
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(cur + 1); }
     else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); show(cur - 1); }
     else if (e.key === "Home") show(0); else if (e.key === "End") show(N - 1);
-    else if (e.key === "n" || e.key === "N") $("#notes").classList.toggle("on");
     else if (e.key === "f" || e.key === "F") $("#fs").click();
   });
+  addEventListener("hashchange", () => { const n = parseInt(location.hash.slice(1)); if (n && n - 1 !== cur) show(n - 1); });
   show((parseInt(location.hash.slice(1)) || 1) - 1);
 }
 }
