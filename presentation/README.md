@@ -1,17 +1,17 @@
 # Presentation
 
-49 slides in English for a one-hour session, with Persian speaker notes.
+62 slides for a one-hour session, in two languages built from the same source:
 
 | File | What it is |
 |---|---|
-| [`slides.html`](slides.html) | The deck. One self-contained file with live animations and the lab-style demo on slide 30. Download it and open it in a browser. |
-| [`slides.pdf`](slides.pdf) | Backup: every slide in its final, finished state. |
-| [`speaker-notes/notes.html`](speaker-notes/notes.html) | Persian speaker notes, one card per slide, with the English keywords from each slide highlighted. |
-| [`speaker-notes/notes.pdf`](speaker-notes/notes.pdf) | The same notes, ready to print. |
-| [`source/`](source) | What the deck is built from (see below). |
+| [`slides.html`](slides.html) | The English deck. One self-contained file with live animations, the lab-style demo (slide 35) and the live algorithm race (slide 46). Download it and open it in a browser. |
+| [`slides.pdf`](slides.pdf) | Backup of the English deck: every slide in its final, finished state. |
+| [`slides-fa.html`](slides-fa.html) | The Persian deck: the same slides, right to left, in the Shabnam font. The live parts (demo, race, charts) are in Persian too. |
+| [`slides-fa.pdf`](slides-fa.pdf) | Backup of the Persian deck. |
+| [`source/`](source) | What both decks are built from (see below). |
 | [`assets/`](assets) | The Arak University logo used on the cover. |
 
-GitHub shows `.html` files as code. To present, download `slides.html` (or clone the repo) and open the file locally.
+GitHub shows `.html` files as code. To present, download a deck (or clone the repo) and open the file locally.
 
 ## Presenting
 
@@ -19,48 +19,51 @@ GitHub shows `.html` files as code. To present, download `slides.html` (or clone
 |---|---|
 | → or Space | Next slide |
 | ← | Previous slide |
-| N | Show or hide the speaker note for the current slide |
 | F | Fullscreen |
-
-The **Notes page** button in the bottom bar opens `speaker-notes/notes.html` in a new tab, for a second screen or a phone.
 
 | Part | Slides | Time |
 |---|---|---|
-| Intro | 1–2 | 5 min |
-| Part 1: The algorithm | 3–15 | 15 min |
-| Part 2: The problem and the live demo | 16–37 | 30 min |
-| Part 3: The Python code and wrap-up | 38–49 | 10 min |
+| Intro | 1 | 2 min |
+| Part 1: The problem | 2–11 | 10 min |
+| Part 2: Tabu Search | 12–28 | 15 min |
+| Part 3: Tabu Search on our hall (live demo, experiments) | 29–41 | 12 min |
+| Part 4: Comparison with six other algorithms (live race) | 42–50 | 8 min |
+| Part 5: The Python code, wrap-up | 51–62 | 8 min |
 | Questions | | 5 min |
 
-**Offline:** everything works without internet except the fonts (Vazirmatn, JetBrains Mono and STIX Two), which come from Google Fonts. Offline, the browser uses a system font instead; the layout stays the same. The PDF already has the fonts embedded.
+The slides are written to stand on their own: key formulas have a "where" box defining every symbol and an "In plain words" box.
 
-## Speaker notes
+**Offline:** everything works without internet except the fonts (Vazirmatn or Shabnam, JetBrains Mono and STIX Two), which load from the web. Offline, the browser uses a system font instead; the layout stays the same. The PDFs already have the fonts embedded.
 
-Each note is written in Persian, in a friendly student-to-student tone, and takes about a minute to say. Every English word or phrase that appears on the slide is shown in blue in the note, so you know when to point at it on screen. For example, slide 10: «قلب الگوریتم **tabu list** است… به این چند قدم می‌گوییم **tenure**».
-
-## Rebuilding the deck
-
-The notes are written once, inside their slide in `source/deck.html`, and `build.py` generates both the deck and the notes page from it, so the two never drift apart.
+## Rebuilding the decks
 
 ```bash
 cd source
-python3 build.py            # writes ../slides.html and ../speaker-notes/notes.html
+python3 build.py      # writes ../slides.html
+python3 build_fa.py   # writes ../slides-fa.html
 ```
 
 | Source file | What it holds |
 |---|---|
-| `deck.html` | The 49 slides, their CSS, and each slide's speaker note |
-| `deck.js` | The animations and widgets: the live hall, charts, flowcharts, code highlighting |
+| `deck.html` | The slides and their CSS |
+| `deck.js` | The animations and widgets: the live hall, charts, flowcharts, the race |
 | `engine.js` | The seating model and Tabu Search in JavaScript, used by the live slides and the experiments |
+| `algos.js` | BFS, DFS, greedy, hill climbing, simulated annealing, a genetic algorithm and Tabu Search, all with the same work-unit budget |
 | `data.json` | The experiment results shown in the charts |
-| `experiments.js` | Reruns the experiments and rewrites `data.json`: `node experiments.js` |
+| `experiments.js` | Reruns the Tabu Search experiments and rewrites `data.json`: `node experiments.js` |
+| `contest.js` | Reruns the seven-algorithm comparison and adds it to `data.json`: `node --max-old-space-size=4096 contest.js` (a few minutes) |
+| `fa_text.py` | Persian text for every slide block (English block → Persian) |
+| `fa_i18n.js` | Translates the text the live widgets write at run time, and uses Persian digits |
+| `fa.css` | Right-to-left layout and the Shabnam font for the Persian deck |
 
-To remake the PDFs with Google Chrome (macOS path shown):
+Edit the slides once in `deck.html`, then run both builds; new text also needs a line in `fa_text.py`.
+
+To remake the PDFs with Google Chrome (macOS path shown), from this folder:
 
 ```bash
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-"$CHROME" --headless=new --no-pdf-header-footer --virtual-time-budget=15000 --print-to-pdf=slides.pdf "file://$PWD/slides.html?print"
-"$CHROME" --headless=new --no-pdf-header-footer --virtual-time-budget=8000 --print-to-pdf=speaker-notes/notes.pdf "file://$PWD/speaker-notes/notes.html"
+"$CHROME" --headless=new --no-pdf-header-footer --virtual-time-budget=25000 --print-to-pdf=slides.pdf "file://$PWD/slides.html?print"
+"$CHROME" --headless=new --no-pdf-header-footer --virtual-time-budget=25000 --print-to-pdf=slides-fa.pdf "file://$PWD/slides-fa.html?print"
 ```
 
-Adding `?print` to the deck's address shows all slides one after another in their final state, which is what the PDF captures.
+Adding `?print` to a deck's address shows all slides one after another in their final state, which is what the PDF captures.

@@ -298,6 +298,7 @@ html.print #deck{transform:none!important;width:auto;height:auto}
 html.print .s{display:flex;position:relative;width:1920px;height:1080px;break-after:page;page-break-after:always}
 html.print #hud{display:none}
 html.print *,html.print *::before,html.print *::after{animation:none!important;transition:none!important}
+html.print *,html.print *::before,html.print *::after{box-shadow:none!important;filter:none!important}
 @page{size:1920px 1080px;margin:0}
 @media (prefers-reduced-motion:reduce){.s *,.s *::before{animation:none!important;transition:none!important}}
 </style>
@@ -325,6 +326,8 @@ pre,code,.code,.term,.tree,.refs,math,svg,.fx{direction:ltr;unicode-bidi:isolate
 .pbar{left:auto;right:0;background:linear-gradient(270deg,var(--blue),var(--cyan))}
 .s [data-w="scaletab"] td,.s [data-w="scaletab"] th{padding-top:6px;padding-bottom:6px;line-height:1.35}
 .team li::before{content:counter(m,persian)}
+.race .rank{right:auto;left:-22px;top:-22px}
+.where{border-left:1px solid var(--line);border-right:6px solid var(--blue)}
 </style>
 </head>
 <body>
@@ -363,6 +366,7 @@ pre,code,.code,.term,.tree,.refs,math,svg,.fx{direction:ltr;unicode-bidi:isolate
     [/^Bar: final cost, log scale\. Shorter is better\. (\d+)M units each\.$/, "میله: هزینهٔ نهایی، مقیاس لگاریتمی. کوتاه‌تر بهتر است. هرکدام $1 میلیون واحد."],
     [/^best cost, mean of 10 classes$/, "بهترین هزینه، میانگین ۱۰ کلاس"], [/^Largest major →$/, "بزرگ‌ترین رشته →"],
     [/^0 = perfect, small numbers = only soft penalties .*$/, "۰ یعنی بی‌نقص؛ عدد کوچک یعنی فقط جریمهٔ نرم (مثلاً ۲ یعنی دو هم‌رشته‌ای با دو صندلی فاصله)؛ ۱۰۰۰ و بیشتر یعنی یک قانون سخت شکسته شده. «۱ تخلف سخت» یعنی یک تخلف سخت باقی مانده. «بهینه» یعنی بهترین حالت ممکن، با اثبات."],
+    [/^0 hard ✓$/, "۰ تخلف سخت ✓"],
     // static legends and chips
     [/^Aspiration$/, "معیار تنفس"],
     [/^Best so far \(never goes up\)$/, "بهترینِ تا این لحظه (هرگز بالا نمی‌رود)"],

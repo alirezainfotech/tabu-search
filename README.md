@@ -71,7 +71,7 @@ The 1000 makes one hard violation cost more than every soft violation together, 
 | Folder | What it is |
 |---|---|
 | [`code/`](code) | The Python implementation, with tests. [Read the code README](code/README.md). |
-| [`presentation/`](presentation) | The slide deck (HTML and PDF), the Persian [speaker notes](presentation/speaker-notes), and the deck's source. [Read the presentation README](presentation/README.md). |
+| [`presentation/`](presentation) | The slide deck in English and in Persian (right to left), each as HTML and PDF, and the source both are built from. [Read the presentation README](presentation/README.md). |
 | [`lab/`](lab) | An interactive page to watch and tune the search in the browser, with exercises. [Read the lab README](lab/README.md). |
 
 ## The code in a nutshell
@@ -118,6 +118,22 @@ Averaged over 10 random classes of 64 students (from [`experiments.js`](presenta
 | Random | 35.8 |
 | Greedy | 3.1 |
 | **Tabu Search** | **0** |
+
+### Tabu Search against six other algorithms
+
+Same 10 classes, same cost function, and the same budget of 10 million work units each (one unit = scoring one seat against its neighbours, so the budget doesn't depend on the laptop or on how well each method is coded). From [`contest.js`](presentation/source/contest.js):
+
+| Algorithm | Final cost (mean ± sd) | Classes with zero hard violations |
+|---|---|---|
+| **Tabu Search** | **4.4 ± 0.3** | **10 / 10** |
+| Simulated annealing | 6.5 ± 1.7 | 10 / 10 |
+| Hill climbing (with restarts) | 7.9 ± 1.8 | 10 / 10 |
+| Genetic algorithm | 513.5 ± 497.7 | 5 / 10 |
+| Greedy | 3,219 | 0 / 10 |
+| DFS (branch and bound) | no complete layout | 0 / 10 |
+| BFS | out of memory at seat 7 | 0 / 10 |
+
+On tiny halls (3 × 3, 3 × 4) BFS and DFS can prove the optimum, and Tabu Search finds the same value. Cost is in penalty points: 0 is perfect, 1000 or more means a hard rule is broken. The claim is "best for this problem", not in general: no algorithm wins on every problem (Wolpert & Macready, 1997).
 
 A tenure of 12 or more solved every run in our sweep. Above about 31% of students in one major, a layout with zero hard violations no longer exists in an 8 × 10 hall; Tabu Search then finds the least-bad one.
 

@@ -21,3 +21,5 @@ pre,code,.code,.term,.tree,.refs,math,svg,.fx{direction:ltr;unicode-bidi:isolate
 .pbar{left:auto;right:0;background:linear-gradient(270deg,var(--blue),var(--cyan))}
 .s [data-w="scaletab"] td,.s [data-w="scaletab"] th{padding-top:6px;padding-bottom:6px;line-height:1.35}
 .team li::before{content:counter(m,persian)}
+.race .rank{right:auto;left:-22px;top:-22px}
+.where{border-left:1px solid var(--line);border-right:6px solid var(--blue)}
